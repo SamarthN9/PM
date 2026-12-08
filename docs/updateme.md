@@ -1,20 +1,12 @@
 # ProctorX — Implementation Status
 
-- **Current Phase:** Phase 2 — Backend Validation & Security Audit (Complete)
-- **Completed in Phase 2:**
-  - Audited authentication, session lifecycle, RBAC, scheduling/JIT delivery, answer saving/submission, integrity rules, appeals, audit chain, database constraints, and dependencies.
-  - Fixed verified defects:
-    - Added `clientEventId` idempotency (`@@unique([attemptId, clientEventId])`) on `IntegrityEvent` to prevent retried requests from inflating counts.
-    - Unified deadline checks (`now >= attempt.expiresAt`) across submission and integrity event ingestion.
-    - Locked `RESOLVED` appeals against overwrite (`409 APPEAL_ALREADY_RESOLVED`).
-    - Handled malformed JSON bodies (`400 INVALID_JSON`) cleanly in the global error handler.
-    - Added production refusal guard to `prisma/seed.ts` and `trust proxy` configuration for production mode.
-    - Added `Cache-Control: no-store` headers on candidate exam list/metadata endpoints.
-  - Added Phase 2 regression, concurrency, deterministic-clock boundary, and labeled synthetic accuracy-evaluation tests (`tests/validation-security.test.ts`, `tests/accuracy-eval.test.ts`).
-  - Verified live built server `/api/health` (`200 OK`) via local Node HTTP request (bypassing shell `HTTP_PROXY` restriction on port 4000).
-- **Dependency Audit & Zod Upgrade:**
-  - Upgraded `zod` from `3.25.76` to `4.6.7` (`^4.6.7`), resolving `GHSA-mrhx-c7xc-m3w5`.
-  - Kept `prisma@6.19.3` (not upgraded to Prisma 7); its transitive `@prisma/config` advisories (`deepmerge-ts`, `effect`) are dev/migration-CLI-only and not loaded by the runtime server.
-- **Accuracy Evaluation Note:**
-  - Separated synthetic evaluation metrics (`tests/accuracy-eval.test.ts`) into overall (FPR 3.33%, FNR 10.00%), browser-observable violations (observable FNR 0.00%, FPR 3.33%), and unobservable physical-room cheating (FNR 100.00%). Proposed PRD wording submitted for owner/lead review before Phase 3.
-- **Next Required Action:** Review closed Phase 2 validation report and proposed AR-01/AR-02/AR-04 wording before approving Phase 3 (Frontend).
+- **Current Phase:** Phase 3 — Frontend Implementation (Complete, pending review)
+- **Completed in Phase 3:**
+  - Scaffolded React 19 + Vite 6 + TypeScript frontend in `frontend/` (`frontend/.env.example`, `vite.config.ts` proxy for `/api`).
+  - Implemented centralized fetch API client (`frontend/src/api/`) with `credentials: 'include'`, `cache: 'no-store'`, and `401` session-expiry handling (zero `localStorage`/`sessionStorage` usage).
+  - Implemented candidate workflows: sign-in, assigned exams dashboard, server-gated exam instructions & JIT question delivery (never requesting `/questions` before `IN_PROGRESS`), single-choice MCQ answering with save-status feedback and retry, native `<dialog>` submit confirmation, non-accusatory browser focus/tab telemetry with `clientEventId` deduplication, and integrity flag / appeal tracking.
+  - Implemented administrator workflows: live metrics dashboard, audit-chain verification & recent audit view, candidate account creation, exam & MCQ management, candidate assignment, attempt & admin-only score inspection, human integrity flag review, and appeal resolution.
+  - Added React Testing Library + Vitest suite (`frontend/tests/`).
+- **Unresolved Sign-Off Carried Forward:**
+  - Phase 2 accuracy discrepancy (overall synthetic FPR 3.33%, FNR 10.00%; proposed AR-01/AR-02/AR-04 wording) remains pending owner/review-lead approval.
+- **Next Required Action:** Review Phase 3 frontend report before beginning Phase 4 (Integration & End-to-End Validation).

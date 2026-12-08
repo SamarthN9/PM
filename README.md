@@ -2,14 +2,14 @@
 
 Remote examination platform with server-controlled question delivery, deterministic integrity monitoring, administrator review, candidate appeals, and a tamper-evident audit trail.
 
-**Current status:** Phase 1 (Backend foundation and core REST API).
+**Current status:** Phase 3 (React + Vite frontend implemented; backend Phase 2 validated).
 
 ## Prerequisites
 
 - Node.js 20+ (verified on Node.js 26.8.2)
 - PostgreSQL 17
 
-## Local Setup
+## Local Backend Setup
 
 1. Create local development and test databases:
    ```bash
@@ -35,6 +35,24 @@ Remote examination platform with server-controlled question delivery, determinis
    npm run db:seed
    ```
 
+## Local Frontend Setup
+
+1. Copy the frontend environment template (defaults to `/api` via Vite dev proxy):
+   ```bash
+   cp frontend/.env.example frontend/.env
+   ```
+2. Install frontend dependencies:
+   ```bash
+   cd frontend && npm install
+   ```
+3. Run frontend development server (port `5173`), typecheck, build, and tests:
+   ```bash
+   npm run dev
+   npm run typecheck
+   npm run build
+   npm test
+   ```
+
 ## Synthetic Development Credentials
 
 The seed script creates clearly synthetic local-only accounts (`prisma/seed.ts`):
@@ -45,7 +63,7 @@ The seed script creates clearly synthetic local-only accounts (`prisma/seed.ts`)
 
 > **Security notice:** Replace or remove all seeded credentials before using any non-local environment.
 
-## Running & Testing
+## Running & Testing (Backend)
 
 - Start development server: `npm run dev`
 - Type check: `npm run typecheck`
