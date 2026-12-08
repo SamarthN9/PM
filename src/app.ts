@@ -1,0 +1,43 @@
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import helmet from 'helmet';
+import { env } from './config/env';
+import { errorHandler, notFoundHandler } from './lib/errors';
+import { adminRouter } from './routes/admin.routes';
+import { authRouter } from './routes/auth.routes';
+import { candidateRouter } from './routes/candidate.routes';
+import { systemRouter } from './routes/system.routes';
+
+export function createApp() {
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin === env.CORS_ORIGIN) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+  app.use(express.json({ limit: '256kb' }));
+  app.use(cookieParser());
+
+  app.use('/api', systemRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/candidate', candidateRouter);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
