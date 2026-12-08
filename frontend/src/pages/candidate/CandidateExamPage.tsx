@@ -1,0 +1,474 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ApiClientError } from '../../api/client';
+import { candidateApi } from '../../api/proctorx';
+import { AlertBanner } from '../../components/AlertBanner';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { StatusBadge } from '../../components/StatusBadge';
+import type { CandidateExamSummary, CandidateQuestion } from '../../types/api';
+
+function formatCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, totalSeconds);
+  const hrs = Math.floor(clamped / 3600);
+  const mins = Math.floor((clamped % 3600) / 60);
+  const secs = clamped % 60;
+  if (hrs > 0) {
+    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function makeClientEventId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `evt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function CandidateExamPage() {
+  const { examId } = useParams<{ examId: string }>();
+
+  const [exam, setExam] = useState<CandidateExamSummary | null>(null);
+  const [questions, setQuestions] = useState<CandidateQuestion[]>([]);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const [error, setError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [submittedNotice, setSubmittedNotice] = useState<string | null>(null);
+
+  const inFlightSaveRef = useRef(false);
+
+  const loadQuestions = useCallback(async (id: string) => {
+    const qPayload = await candidateApi.getQuestions(id);
+    setQuestions(qPayload.questions);
+    setAttemptId(qPayload.attemptId);
+    setRemainingSeconds(qPayload.remainingSeconds);
+    setCurrentIndex((idx) => (idx < qPayload.questions.length ? idx : 0));
+  }, []);
+
+  const loadExamState = useCallback(async () => {
+    if (!examId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await candidateApi.getExam(examId);
+      setExam(res.exam);
+
+      // Security rule: NEVER fetch questions unless the server reports an active IN_PROGRESS attempt.
+      if (res.exam.status === 'IN_PROGRESS' && res.exam.attempt?.status === 'IN_PROGRESS') {
+        await loadQuestions(examId);
+      } else {
+        setQuestions([]);
+        setAttemptId(res.exam.attempt?.id ?? null);
+        setRemainingSeconds(null);
+      }
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Unable to load examination.');
+    } finally {
+      setLoading(false);
+    }
+  }, [examId, loadQuestions]);
+
+  useEffect(() => {
+    void loadExamState();
+  }, [loadExamState]);
+
+  // Display-only countdown synced from server remainingSeconds; re-checks server when reaching 0.
+  useEffect(() => {
+    if (exam?.status !== 'IN_PROGRESS' || remainingSeconds === null) return;
+    if (remainingSeconds <= 0) {
+      void loadExamState();
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [exam?.status, remainingSeconds, loadExamState]);
+
+  // Record deterministic browser-level events ONLY during an active IN_PROGRESS attempt.
+  useEffect(() => {
+    if (exam?.status !== 'IN_PROGRESS' || !attemptId) return;
+
+    const sendEvent = (eventType: 'FOCUS_LOSS' | 'TAB_SWITCH' | 'FOCUS_REGAIN') => {
+      void candidateApi
+        .recordIntegrityEvent(attemptId, eventType, makeClientEventId(), {
+          source: 'browser_listener'
+        })
+        .catch(() => {
+          // Non-blocking: never interrupt or falsely accuse the candidate on transient event telemetry failure.
+        });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        sendEvent('TAB_SWITCH');
+      } else if (document.visibilityState === 'visible') {
+        sendEvent('FOCUS_REGAIN');
+      }
+    };
+
+    const handleBlur = () => sendEvent('FOCUS_LOSS');
+    const handleFocus = () => sendEvent('FOCUS_REGAIN');
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleBlur);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [exam?.status, attemptId]);
+
+  const handleStartExam = async () => {
+    if (!examId || starting) return;
+    setStarting(true);
+    setError(null);
+    try {
+      await candidateApi.startExam(examId);
+      await loadExamState();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Unable to start examination.');
+      await loadExamState();
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const saveQuestionAnswer = async (questionId: string, selectedOptionIndex: number) => {
+    if (!attemptId) return;
+    setSaveState('saving');
+    setSaveMessage('Saving answer...');
+    inFlightSaveRef.current = true;
+
+    setQuestions((prev) =>
+      prev.map((q) => (q.id === questionId ? { ...q, selectedOptionIndex } : q))
+    );
+
+    try {
+      const res = await candidateApi.saveResponse(attemptId, questionId, selectedOptionIndex);
+      setQuestions((prev) =>
+        prev.map((q) =>
+          q.id === questionId
+            ? {
+                ...q,
+                selectedOptionIndex: res.response.selectedOptionIndex,
+                savedAt: res.response.savedAt
+              }
+            : q
+        )
+      );
+      setSaveState('saved');
+      setSaveMessage(`Saved at ${new Date(res.response.savedAt).toLocaleTimeString()}`);
+    } catch (err) {
+      setSaveState('error');
+      const msg =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Failed to save response. Your answer may not be stored.';
+      setSaveMessage(msg);
+      if (err instanceof ApiClientError && (err.status === 403 || err.status === 409)) {
+        await loadExamState();
+      }
+    } finally {
+      inFlightSaveRef.current = false;
+    }
+  };
+
+  const handleSubmitExam = async () => {
+    if (!attemptId || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await candidateApi.submitAttempt(attemptId);
+      setConfirmOpen(false);
+      setSubmittedNotice(
+        `Examination submitted at ${new Date(res.submittedAt).toLocaleString()}.`
+      );
+      await loadExamState();
+    } catch (err) {
+      setConfirmOpen(false);
+      setError(err instanceof ApiClientError ? err.message : 'Failed to submit examination.');
+      await loadExamState();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading && !exam) {
+    return (
+      <div className="card" role="status">
+        Loading examination details...
+      </div>
+    );
+  }
+
+  if (!exam) {
+    return (
+      <div>
+        <AlertBanner variant="error" role="alert">
+          {error ?? 'Examination could not be loaded.'}
+        </AlertBanner>
+        <Link to="/candidate" className="btn btn-secondary">
+          Back to My Examinations
+        </Link>
+      </div>
+    );
+  }
+
+  const currentQuestion = questions[currentIndex];
+  const answeredCount = questions.filter((q) => q.selectedOptionIndex !== null).length;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1>{exam.title}</h1>
+          <p className="subtitle">{exam.description}</p>
+        </div>
+        <div className="btn-row">
+          <StatusBadge status={exam.status} />
+          <Link to="/candidate" className="btn btn-secondary">
+            Back to Dashboard
+          </Link>
+        </div>
+      </div>
+
+      {error && (
+        <AlertBanner variant="error" role="alert">
+          {error}
+        </AlertBanner>
+      )}
+
+      {submittedNotice && (
+        <AlertBanner variant="success" role="status">
+          {submittedNotice}
+        </AlertBanner>
+      )}
+
+      {/* Pre-start / Upcoming state — NEVER fetches or shows questions */}
+      {exam.status === 'UPCOMING' && (
+        <div className="card">
+          <h2>Examination Not Yet Started</h2>
+          <p>
+            Questions are withheld by the server until the authorized start time:{' '}
+            <strong>{new Date(exam.startTime).toLocaleString()}</strong>.
+          </p>
+          <p>Duration: {exam.durationMinutes} minutes (fixed window ends {new Date(exam.endTime).toLocaleString()}).</p>
+          {exam.instructions && (
+            <div>
+              <h3>Instructions</h3>
+              <p>{exam.instructions}</p>
+            </div>
+          )}
+          <button type="button" className="btn btn-secondary" onClick={loadExamState} disabled={loading}>
+            {loading ? 'Checking...' : 'Check Availability'}
+          </button>
+        </div>
+      )}
+
+      {/* Available to start — candidate must explicitly authorize attempt start */}
+      {exam.status === 'AVAILABLE_TO_START' && (
+        <div className="card">
+          <h2>Ready to Start</h2>
+          <p>
+            Window: {new Date(exam.startTime).toLocaleString()} &ndash;{' '}
+            {new Date(exam.endTime).toLocaleString()} ({exam.durationMinutes} minutes total).
+          </p>
+          {exam.instructions && (
+            <div>
+              <h3>Instructions</h3>
+              <p>{exam.instructions}</p>
+            </div>
+          )}
+          <p className="field-hint">
+            Note: Browser window focus changes and tab switches are recorded as browser-level events
+            for human review. Flags do not automatically disqualify an examination.
+          </p>
+          <button type="button" className="btn" onClick={handleStartExam} disabled={starting}>
+            {starting ? 'Starting Examination...' : 'Start Examination'}
+          </button>
+        </div>
+      )}
+
+      {/* Submitted state — scores and answer keys are never shown to candidates */}
+      {exam.status === 'SUBMITTED' && (
+        <div className="card">
+          <h2>Examination Submitted</h2>
+          <p>
+            Your responses have been recorded on the server
+            {exam.attempt?.submittedAt
+              ? ` on ${new Date(exam.attempt.submittedAt).toLocaleString()}`
+              : ''}.
+          </p>
+          <p className="subtitle">
+            Answer keys and scores are not displayed in the candidate portal. If any integrity flags
+            were raised during your session, you can review and appeal them under Integrity Flags &amp; Appeals.
+          </p>
+          <div className="btn-row">
+            <Link to="/candidate/appeals" className="btn btn-secondary">
+              View Integrity Flags &amp; Appeals
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Expired state */}
+      {exam.status === 'EXPIRED' && (
+        <div className="card">
+          <h2>Examination Window Closed</h2>
+          <p>
+            The fixed examination window ended at{' '}
+            <strong>{new Date(exam.endTime).toLocaleString()}</strong>. Questions and submissions are
+            no longer accepted by the server.
+          </p>
+        </div>
+      )}
+
+      {/* Active IN_PROGRESS exam interface */}
+      {exam.status === 'IN_PROGRESS' && (
+        <>
+          <div className="exam-toolbar">
+            <div className="timer-box" aria-live="off">
+              Remaining time:{' '}
+              <span>{remainingSeconds !== null ? formatCountdown(remainingSeconds) : '--:--'}</span>
+            </div>
+            <div>
+              Answered: <strong>{answeredCount}</strong> / {questions.length}
+            </div>
+            <div
+              role={saveState === 'error' ? 'alert' : 'status'}
+              className={saveState === 'error' ? 'field-error' : 'field-hint'}
+            >
+              {saveMessage ?? 'Select an option to save automatically'}
+            </div>
+            <button
+              type="button"
+              className="btn"
+              disabled={submitting || questions.length === 0}
+              onClick={() => setConfirmOpen(true)}
+            >
+              Submit Examination
+            </button>
+          </div>
+
+          {questions.length === 0 ? (
+            <div className="card">
+              <p>No questions were found for this examination.</p>
+            </div>
+          ) : (
+            <div className="card">
+              <nav aria-label="Questions" className="question-nav">
+                {questions.map((q, idx) => {
+                  const isAnswered = q.selectedOptionIndex !== null;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      className={`q-pill ${isAnswered ? 'q-pill-answered' : ''}`}
+                      aria-current={idx === currentIndex ? 'true' : undefined}
+                      aria-label={`Question ${q.orderIndex}${isAnswered ? ', answered' : ', unanswered'}`}
+                      onClick={() => setCurrentIndex(idx)}
+                    >
+                      Q{q.orderIndex}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {currentQuestion && (
+                <div>
+                  <fieldset className="mcq-fieldset">
+                    <legend>
+                      Question {currentQuestion.orderIndex} ({currentQuestion.marks}{' '}
+                      {currentQuestion.marks === 1 ? 'mark' : 'marks'})
+                    </legend>
+                    <p>{currentQuestion.prompt}</p>
+                    {currentQuestion.options.map((optionText, optIdx) => {
+                      const inputId = `q-${currentQuestion.id}-opt-${optIdx}`;
+                      return (
+                        <label key={inputId} htmlFor={inputId} className="mcq-option">
+                          <input
+                            id={inputId}
+                            type="radio"
+                            name={`question-${currentQuestion.id}`}
+                            value={optIdx}
+                            checked={currentQuestion.selectedOptionIndex === optIdx}
+                            onChange={() => {
+                              void saveQuestionAnswer(currentQuestion.id, optIdx);
+                            }}
+                          />
+                          <span>{optionText}</span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+
+                  {saveState === 'error' && currentQuestion.selectedOptionIndex !== null && (
+                    <div className="btn-row" style={{ marginBottom: '1rem' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => {
+                          if (currentQuestion.selectedOptionIndex !== null) {
+                            void saveQuestionAnswer(
+                              currentQuestion.id,
+                              currentQuestion.selectedOptionIndex
+                            );
+                          }
+                        }}
+                      >
+                        Retry Save
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={currentIndex === 0}
+                      onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                    >
+                      Previous Question
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={currentIndex >= questions.length - 1}
+                      onClick={() =>
+                        setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))
+                      }
+                    >
+                      Next Question
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <ConfirmDialog
+            open={confirmOpen}
+            title="Submit Examination?"
+            message={`You have answered ${answeredCount} of ${questions.length} questions. Once submitted, your attempt cannot be reopened or changed.`}
+            confirmLabel="Confirm Submit"
+            busy={submitting}
+            onConfirm={handleSubmitExam}
+            onCancel={() => setConfirmOpen(false)}
+          />
+        </>
+      )}
+    </div>
+  );
+}
