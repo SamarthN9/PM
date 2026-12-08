@@ -31,7 +31,7 @@ const integrityEventSchema = z.object({
     IntegrityEventType.UNAUTHORIZED_RESOURCE_ACCESS
   ]),
   clientEventId: z.string().trim().min(1).max(128).optional(),
-  metadata: z.record(z.unknown()).optional().default({})
+  metadata: z.record(z.string(), z.unknown()).optional().default({})
 });
 
 const createAppealSchema = z.object({

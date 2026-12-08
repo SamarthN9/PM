@@ -86,14 +86,14 @@ const reviewAppealSchema = z
     if (data.status === AppealStatus.RESOLVED) {
       if (!data.decision) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'decision is required when resolving an appeal',
           path: ['decision']
         });
       }
       if (!data.decisionReason) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'decisionReason is required when resolving an appeal',
           path: ['decisionReason']
         });
