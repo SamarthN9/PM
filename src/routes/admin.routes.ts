@@ -613,6 +613,9 @@ adminRouter.post(
     if (!existing) {
       throw new AppError(404, 'APPEAL_NOT_FOUND', 'Appeal not found');
     }
+    if (existing.status === AppealStatus.RESOLVED) {
+      throw new AppError(409, 'APPEAL_ALREADY_RESOLVED', 'Resolved appeals cannot be modified');
+    }
 
     const isResolving = body.status === AppealStatus.RESOLVED;
     const updated = await prisma.appeal.update({

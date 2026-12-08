@@ -25,6 +25,10 @@ const SYNTHETIC_SEED_ACCOUNTS = [
 ];
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to run development seed in production environment');
+  }
+
   await ensureIntegrityRuleConfig();
 
   for (const account of SYNTHETIC_SEED_ACCOUNTS) {

@@ -57,6 +57,20 @@ export function errorHandler(
   }
 
   if (
+    err instanceof SyntaxError &&
+    'type' in err &&
+    (err as { type?: string }).type === 'entity.parse.failed'
+  ) {
+    res.status(400).json({
+      error: {
+        code: 'INVALID_JSON',
+        message: 'Malformed JSON request body'
+      }
+    });
+    return;
+  }
+
+  if (
     typeof err === 'object' &&
     err !== null &&
     'code' in err &&

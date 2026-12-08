@@ -180,6 +180,7 @@ model IntegrityEvent {
   examinationId String
   attemptId     String
   eventType     IntegrityEventType
+  clientEventId String?
   occurredAt    DateTime           @default(now())
   metadata      Json               @default("{}")
 
@@ -187,6 +188,7 @@ model IntegrityEvent {
   examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
   attempt     Attempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
 
+  @@unique([attemptId, clientEventId])
   @@index([attemptId, eventType])
   @@index([attemptId, occurredAt])
 }

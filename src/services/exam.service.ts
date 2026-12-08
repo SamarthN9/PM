@@ -350,7 +350,7 @@ export async function submitCandidateAttempt(attemptId: string, candidateId: str
     }
 
     const now = new Date();
-    if (now > attempt.expiresAt) {
+    if (now >= attempt.expiresAt) {
       throw new AppError(403, 'EXAM_EXPIRED', 'Examination deadline has passed');
     }
 

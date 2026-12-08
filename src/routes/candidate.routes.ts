@@ -30,6 +30,7 @@ const integrityEventSchema = z.object({
     IntegrityEventType.FOCUS_REGAIN,
     IntegrityEventType.UNAUTHORIZED_RESOURCE_ACCESS
   ]),
+  clientEventId: z.string().trim().min(1).max(128).optional(),
   metadata: z.record(z.unknown()).optional().default({})
 });
 
@@ -43,6 +44,7 @@ export const candidateRouter = Router();
 candidateRouter.use(requireAuth, requireRole(Role.CANDIDATE));
 
 candidateRouter.get('/exams', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   const candidateId = req.user!.id;
   const now = new Date();
 
@@ -118,6 +120,7 @@ candidateRouter.get('/exams', async (req, res) => {
 });
 
 candidateRouter.get('/exams/:examId', validateUuidParams('examId'), async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   const candidateId = req.user!.id;
   const examId = getUuidParam(req, 'examId');
   const now = new Date();
@@ -210,7 +213,7 @@ candidateRouter.post(
   async (req, res) => {
     const attemptId = getUuidParam(req, 'attemptId');
     const candidateId = req.user!.id;
-    const { eventType, metadata } = req.body as z.infer<typeof integrityEventSchema>;
+    const { eventType, clientEventId, metadata } = req.body as z.infer<typeof integrityEventSchema>;
 
     const attempt = await prisma.attempt.findUnique({
       where: { id: attemptId }
@@ -221,20 +224,22 @@ candidateRouter.post(
     }
 
     const now = new Date();
-    if (attempt.status !== AttemptStatus.IN_PROGRESS || now > attempt.expiresAt) {
+    if (attempt.status !== AttemptStatus.IN_PROGRESS || now >= attempt.expiresAt) {
       throw new AppError(409, 'ATTEMPT_CLOSED', 'Cannot record events for a closed or expired attempt');
     }
 
-    const { event } = await recordAndEvaluateIntegrityEvent({
+    const { event, deduplicated } = await recordAndEvaluateIntegrityEvent({
       attemptId: attempt.id,
       candidateId,
       examinationId: attempt.examinationId,
       eventType,
+      clientEventId,
       metadata
     });
 
-    res.status(201).json({
+    res.status(deduplicated ? 200 : 201).json({
       recorded: true,
+      deduplicated,
       eventId: event.id,
       occurredAt: event.occurredAt.toISOString()
     });

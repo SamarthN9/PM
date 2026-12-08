@@ -28,10 +28,26 @@ export async function recordAndEvaluateIntegrityEvent(params: {
   candidateId: string;
   examinationId: string;
   eventType: IntegrityEventType;
+  clientEventId?: string;
   metadata?: Record<string, unknown>;
 }) {
-  return prisma.$transaction(async (tx) => {
+  try {
+    return await prisma.$transaction(async (tx) => {
     const config = await ensureIntegrityRuleConfig(tx);
+
+    if (params.clientEventId) {
+      const existingEvent = await tx.integrityEvent.findUnique({
+        where: {
+          attemptId_clientEventId: {
+            attemptId: params.attemptId,
+            clientEventId: params.clientEventId
+          }
+        }
+      });
+      if (existingEvent) {
+        return { event: existingEvent, createdFlags: [], deduplicated: true };
+      }
+    }
 
     const event = await tx.integrityEvent.create({
       data: {
@@ -39,6 +55,7 @@ export async function recordAndEvaluateIntegrityEvent(params: {
         candidateId: params.candidateId,
         examinationId: params.examinationId,
         eventType: params.eventType,
+        clientEventId: params.clientEventId ?? null,
         occurredAt: new Date(),
         metadata: (params.metadata ?? {}) as Prisma.InputJsonValue
       }
@@ -164,6 +181,28 @@ export async function recordAndEvaluateIntegrityEvent(params: {
       }
     }
 
-    return { event, createdFlags };
-  });
+    return { event, createdFlags, deduplicated: false };
+    });
+  } catch (err) {
+    if (
+      params.clientEventId &&
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      (err as { code?: string }).code === 'P2002'
+    ) {
+      const existingEvent = await prisma.integrityEvent.findUnique({
+        where: {
+          attemptId_clientEventId: {
+            attemptId: params.attemptId,
+            clientEventId: params.clientEventId
+          }
+        }
+      });
+      if (existingEvent) {
+        return { event: existingEvent, createdFlags: [], deduplicated: true };
+      }
+    }
+    throw err;
+  }
 }
