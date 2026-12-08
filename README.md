@@ -2,7 +2,7 @@
 
 Remote examination platform with server-controlled question delivery, deterministic integrity monitoring, administrator review, candidate appeals, and a tamper-evident audit trail.
 
-**Current status:** Phase 3 (React + Vite frontend implemented; backend Phase 2 validated).
+**Current status:** Phase 4 (Integration and browser end-to-end validation complete; not deployed).
 
 ## Prerequisites
 
@@ -70,9 +70,11 @@ The seed script creates clearly synthetic local-only accounts (`prisma/seed.ts`)
 - Production build: `npm run build`
 - Start built server: `npm start`
 - Run backend test suite: `npm test`
+- Run live browser E2E suite (Playwright + Chromium against test DB): `npm run test:e2e`
 
 ## Documentation
 
 - Product Requirements: [docs/CORE_PRD.md](./docs/CORE_PRD.md)
 - Technical Reference: [docs/TRD.md](./docs/TRD.md)
+- Testing Plan & Results: [docs/testing.md](./docs/testing.md)
 - Implementation Status: [docs/updateme.md](./docs/updateme.md)

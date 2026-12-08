@@ -1,12 +1,13 @@
 # ProctorX — Implementation Status
 
-- **Current Phase:** Phase 3 — Frontend Implementation (Complete, pending review)
-- **Completed in Phase 3:**
-  - Scaffolded React 19 + Vite 6 + TypeScript frontend in `frontend/` (`frontend/.env.example`, `vite.config.ts` proxy for `/api`).
-  - Implemented centralized fetch API client (`frontend/src/api/`) with `credentials: 'include'`, `cache: 'no-store'`, and `401` session-expiry handling (zero `localStorage`/`sessionStorage` usage).
-  - Implemented candidate workflows: sign-in, assigned exams dashboard, server-gated exam instructions & JIT question delivery (never requesting `/questions` before `IN_PROGRESS`), single-choice MCQ answering with save-status feedback and retry, native `<dialog>` submit confirmation, non-accusatory browser focus/tab telemetry with `clientEventId` deduplication, and integrity flag / appeal tracking.
-  - Implemented administrator workflows: live metrics dashboard, audit-chain verification & recent audit view, candidate account creation, exam & MCQ management, candidate assignment, attempt & admin-only score inspection, human integrity flag review, and appeal resolution.
-  - Added React Testing Library + Vitest suite (`frontend/tests/`).
+- **Current Phase:** Phase 4 — Integration, End-to-End Testing, and Final Validation (Complete, pending review)
+- **Completed in Phase 4:**
+  - Fixed root `vitest.config.ts` `include` scope (`tests/**/*.test.ts`) so root backend tests do not pick up `frontend/tests/*.test.tsx` in Node mode.
+  - Fixed async label race in `frontend/tests/candidate-exam.test.tsx`.
+  - Configured Playwright E2E harness (`playwright.config.ts`, `e2e/proctorx.e2e.spec.ts`) using cached Chromium against live Express backend (`dist/src/server.js`), Vite frontend, and PostgreSQL 17 `proctorx_test`.
+  - Verified live browser E2E workflows: auth/cookies/role isolation/session revocation, pre-start question & bundle/storage/cache security inspection, expired exam & mid-session deadline enforcement, save-error recovery & persistence, integrity event deduplication, candidate appeal, and admin score/flag/appeal/audit review.
+  - Documented test layers, security results, and gaps in `docs/testing.md`.
 - **Unresolved Sign-Off Carried Forward:**
-  - Phase 2 accuracy discrepancy (overall synthetic FPR 3.33%, FNR 10.00%; proposed AR-01/AR-02/AR-04 wording) remains pending owner/review-lead approval.
-- **Next Required Action:** Review Phase 3 frontend report before beginning Phase 4 (Integration & End-to-End Validation).
+  - Phase 2 synthetic accuracy report (`FPR 3.33%`, `FNR 10.00%`) and proposed AR-01/AR-02/AR-04 PRD clarification remain unresolved and unapproved.
+  - Inline editing of existing draft questions (`PATCH .../questions/:questionId`) is supported by backend and API client, not yet exposed in the Admin Exam Detail UI.
+- **Next Required Action:** Review Phase 4 validation report before authorizing Phase 5 (Deployment).
