@@ -1,0 +1,251 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CANDIDATE
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  INVALIDATED
+}
+
+enum IntegrityEventType {
+  FOCUS_LOSS
+  TAB_SWITCH
+  FOCUS_REGAIN
+  UNAUTHORIZED_RESOURCE_ACCESS
+  EXAM_SUBMITTED
+}
+
+enum FlagReviewStatus {
+  PENDING
+  CONFIRMED_VIOLATION
+  NO_VIOLATION
+  INCONCLUSIVE
+}
+
+enum AppealStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  RESOLVED
+}
+
+enum AppealDecision {
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions            Session[]
+  createdExams        Examination[]    @relation("ExamCreator")
+  assignments         Assignment[]     @relation("CandidateAssignments")
+  assignedByMe        Assignment[]     @relation("AssignedByAdmin")
+  attempts            Attempt[]
+  integrityEvents     IntegrityEvent[]
+  integrityFlags      IntegrityFlag[]  @relation("CandidateFlags")
+  reviewedFlags       IntegrityFlag[]  @relation("FlagReviewer")
+  appeals             Appeal[]         @relation("CandidateAppeals")
+  decidedAppeals      Appeal[]         @relation("AppealDecider")
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Examination {
+  id              String   @id @default(uuid())
+  title           String
+  description     String
+  instructions    String   @default("")
+  startTime       DateTime
+  durationMinutes Int
+  isPublished     Boolean  @default(false)
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  createdBy       User             @relation("ExamCreator", fields: [createdById], references: [id])
+  questions       Question[]
+  assignments     Assignment[]
+  attempts        Attempt[]
+  integrityEvents IntegrityEvent[]
+  integrityFlags  IntegrityFlag[]
+}
+
+model Question {
+  id                 String   @id @default(uuid())
+  examinationId      String
+  orderIndex         Int
+  prompt             String
+  options            Json
+  correctOptionIndex Int
+  marks              Int      @default(1)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  responses   Response[]
+
+  @@unique([examinationId, orderIndex])
+}
+
+model Assignment {
+  id            String   @id @default(uuid())
+  examinationId String
+  candidateId   String
+  assignedById  String
+  assignedAt    DateTime @default(now())
+
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  candidate   User        @relation("CandidateAssignments", fields: [candidateId], references: [id], onDelete: Cascade)
+  assignedBy  User        @relation("AssignedByAdmin", fields: [assignedById], references: [id])
+
+  @@unique([examinationId, candidateId])
+  @@index([candidateId])
+}
+
+model Attempt {
+  id            String        @id @default(uuid())
+  examinationId String
+  candidateId   String
+  status        AttemptStatus @default(IN_PROGRESS)
+  startedAt     DateTime      @default(now())
+  expiresAt     DateTime
+  submittedAt   DateTime?
+  score         Int?
+  maxScore      Int?
+
+  examination     Examination      @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  candidate       User             @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  responses       Response[]
+  integrityEvents IntegrityEvent[]
+  integrityFlags  IntegrityFlag[]
+  appeals         Appeal[]
+
+  @@unique([examinationId, candidateId])
+  @@index([candidateId])
+}
+
+model Response {
+  id                  String   @id @default(uuid())
+  attemptId           String
+  questionId          String
+  selectedOptionIndex Int
+  savedAt             DateTime @default(now())
+
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+}
+
+model IntegrityRuleConfig {
+  id                          String   @id @default("default")
+  combinedFocusTabThreshold   Int      @default(3)
+  unauthorizedAccessThreshold Int      @default(1)
+  description                 String
+  updatedAt                   DateTime @updatedAt
+}
+
+model IntegrityEvent {
+  id            String             @id @default(uuid())
+  candidateId   String
+  examinationId String
+  attemptId     String
+  eventType     IntegrityEventType
+  occurredAt    DateTime           @default(now())
+  metadata      Json               @default("{}")
+
+  candidate   User        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  attempt     Attempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, eventType])
+  @@index([attemptId, occurredAt])
+}
+
+model IntegrityFlag {
+  id            String           @id @default(uuid())
+  attemptId     String
+  candidateId   String
+  examinationId String
+  ruleCode      String
+  reason        String
+  eventCount    Int
+  triggeredAt   DateTime         @default(now())
+  reviewStatus  FlagReviewStatus @default(PENDING)
+  reviewNotes   String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+
+  attempt     Attempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  candidate   User        @relation("CandidateFlags", fields: [candidateId], references: [id], onDelete: Cascade)
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  reviewedBy  User?       @relation("FlagReviewer", fields: [reviewedById], references: [id])
+  appeal      Appeal?
+
+  @@unique([attemptId, ruleCode])
+  @@index([examinationId, reviewStatus])
+}
+
+model Appeal {
+  id              String          @id @default(uuid())
+  integrityFlagId String          @unique
+  attemptId       String
+  candidateId     String
+  reason          String
+  status          AppealStatus    @default(SUBMITTED)
+  decision        AppealDecision?
+  decisionReason  String?
+  decidedById     String?
+  decidedAt       DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  integrityFlag IntegrityFlag @relation(fields: [integrityFlagId], references: [id], onDelete: Cascade)
+  attempt       Attempt       @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  candidate     User          @relation("CandidateAppeals", fields: [candidateId], references: [id], onDelete: Cascade)
+  decidedBy     User?         @relation("AppealDecider", fields: [decidedById], references: [id])
+
+  @@index([candidateId])
+  @@index([status])
+}
+
+model AuditRecord {
+  id                String   @id @default(uuid())
+  sequence          Int      @unique
+  timestamp         DateTime @default(now())
+  eventType         String
+  actorId           String?
+  relevantEntityIds Json
+  eventData         Json
+  previousHash      String
+  currentHash       String   @unique
+}
