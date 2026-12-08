@@ -128,7 +128,10 @@ describe('Deterministic Rule Accuracy Evaluation Harness (Synthetic Dataset)', (
     let fp = 0;
     let tn = 0;
     let fn = 0;
+    let observableTp = 0;
     let observableFn = 0;
+    let nonObservableTp = 0;
+    let nonObservableFn = 0;
 
     for (let i = 0; i < dataset.length; i++) {
       const scenario = dataset[i]!;
@@ -163,20 +166,31 @@ describe('Deterministic Rule Accuracy Evaluation Harness (Synthetic Dataset)', (
       });
       const flagged = flagCount > 0;
 
-      if (scenario.label === 'CHEATING' && flagged) tp++;
-      else if (scenario.label === 'HONEST' && flagged) fp++;
-      else if (scenario.label === 'HONEST' && !flagged) tn++;
-      else if (scenario.label === 'CHEATING' && !flagged) {
+      if (scenario.label === 'CHEATING' && flagged) {
+        tp++;
+        if (scenario.browserObservable) observableTp++;
+        else nonObservableTp++;
+      } else if (scenario.label === 'HONEST' && flagged) {
+        fp++;
+      } else if (scenario.label === 'HONEST' && !flagged) {
+        tn++;
+      } else if (scenario.label === 'CHEATING' && !flagged) {
         fn++;
         if (scenario.browserObservable) observableFn++;
+        else nonObservableFn++;
       }
     }
 
     const totalHonest = fp + tn;
     const totalCheating = tp + fn;
-    const fpr = fp / totalHonest;
-    const fnr = fn / totalCheating;
+    const overallFpr = fp / totalHonest;
+    const overallFnr = fn / totalCheating;
+    const observableCheatingTotal = observableTp + observableFn;
+    const observableFnr = observableFn / observableCheatingTotal;
+    const nonObservableCheatingTotal = nonObservableTp + nonObservableFn;
+    const nonObservableFnr = nonObservableFn / nonObservableCheatingTotal;
 
+    // Overall dataset counts & metrics (includes unobservable physical-room cheating and >=3 interruption honest cases)
     expect(dataset.length).toBe(80);
     expect(totalHonest).toBe(60);
     expect(totalCheating).toBe(20);
@@ -184,8 +198,19 @@ describe('Deterministic Rule Accuracy Evaluation Harness (Synthetic Dataset)', (
     expect(fp).toBe(2);
     expect(tn).toBe(58);
     expect(fn).toBe(2);
+    expect(overallFpr).toBeCloseTo(2 / 60, 4);
+    expect(overallFnr).toBeCloseTo(2 / 20, 4);
+
+    // 1. Browser-observable policy violation subset
+    expect(observableCheatingTotal).toBe(18);
+    expect(observableTp).toBe(18);
     expect(observableFn).toBe(0);
-    expect(fpr).toBeCloseTo(2 / 60, 4);
-    expect(fnr).toBeCloseTo(2 / 20, 4);
+    expect(observableFnr).toBe(0);
+
+    // 2. Non-browser-observable physical-room cheating subset (cannot be flagged by browser-only rules)
+    expect(nonObservableCheatingTotal).toBe(2);
+    expect(nonObservableTp).toBe(0);
+    expect(nonObservableFn).toBe(2);
+    expect(nonObservableFnr).toBe(1);
   });
 });

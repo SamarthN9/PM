@@ -12,6 +12,9 @@
     - Added `Cache-Control: no-store` headers on candidate exam list/metadata endpoints.
   - Added Phase 2 regression, concurrency, deterministic-clock boundary, and labeled synthetic accuracy-evaluation tests (`tests/validation-security.test.ts`, `tests/accuracy-eval.test.ts`).
   - Verified live built server `/api/health` (`200 OK`) via local Node HTTP request (bypassing shell `HTTP_PROXY` restriction on port 4000).
-- **Dependency Audit Note:**
-  - Remaining `npm audit --omit=dev` advisories (`zod@3.25.76` `<4.6.6` and `prisma@6.19.3` dev/CLI `@prisma/config` transitive `deepmerge-ts`/`effect`) require semver-major upgrades (`zod@4.6.7`, `prisma@7.10.1`); deferred pending project-owner approval.
-- **Next Required Action:** Review Phase 2 validation report and approve Phase 3 (Frontend) or optional semver-major dependency upgrades.
+- **Dependency Audit & Zod Upgrade:**
+  - Upgraded `zod` from `3.25.76` to `4.6.7` (`^4.6.7`), resolving `GHSA-mrhx-c7xc-m3w5`.
+  - Kept `prisma@6.19.3` (not upgraded to Prisma 7); its transitive `@prisma/config` advisories (`deepmerge-ts`, `effect`) are dev/migration-CLI-only and not loaded by the runtime server.
+- **Accuracy Evaluation Note:**
+  - Separated synthetic evaluation metrics (`tests/accuracy-eval.test.ts`) into overall (FPR 3.33%, FNR 10.00%), browser-observable violations (observable FNR 0.00%, FPR 3.33%), and unobservable physical-room cheating (FNR 100.00%). Proposed PRD wording submitted for owner/lead review before Phase 3.
+- **Next Required Action:** Review closed Phase 2 validation report and proposed AR-01/AR-02/AR-04 wording before approving Phase 3 (Frontend).
