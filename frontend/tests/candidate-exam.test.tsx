@@ -300,10 +300,8 @@ describe('Candidate Dashboard, JIT Exam Delivery, Saving, Submission & Appeals',
     renderCandidateAt('/candidate/appeals');
 
     expect(await screen.findByText(/does not automatically disqualify you/i)).toBeInTheDocument();
-    await user.type(
-      screen.getByLabelText(/Submit an appeal explaining the circumstances/i),
-      'OS update alert stole window focus.'
-    );
+    const reasonInput = await screen.findByLabelText(/Submit an appeal explaining the circumstances/i);
+    await user.type(reasonInput, 'OS update alert stole window focus.');
     await user.click(screen.getByRole('button', { name: 'Submit Appeal' }));
 
     expect(

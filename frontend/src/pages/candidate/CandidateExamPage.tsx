@@ -54,10 +54,12 @@ export function CandidateExamPage() {
     setCurrentIndex((idx) => (idx < qPayload.questions.length ? idx : 0));
   }, []);
 
-  const loadExamState = useCallback(async () => {
+  const loadExamState = useCallback(async (preserveError = false) => {
     if (!examId) return;
     setLoading(true);
-    setError(null);
+    if (!preserveError) {
+      setError(null);
+    }
     try {
       const res = await candidateApi.getExam(examId);
       setExam(res.exam);
@@ -139,7 +141,7 @@ export function CandidateExamPage() {
       await loadExamState();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to start examination.');
-      await loadExamState();
+      await loadExamState(true);
     } finally {
       setStarting(false);
     }
@@ -178,7 +180,8 @@ export function CandidateExamPage() {
           : 'Failed to save response. Your answer may not be stored.';
       setSaveMessage(msg);
       if (err instanceof ApiClientError && (err.status === 403 || err.status === 409)) {
-        await loadExamState();
+        setError(msg);
+        await loadExamState(true);
       }
     } finally {
       inFlightSaveRef.current = false;
@@ -199,7 +202,7 @@ export function CandidateExamPage() {
     } catch (err) {
       setConfirmOpen(false);
       setError(err instanceof ApiClientError ? err.message : 'Failed to submit examination.');
-      await loadExamState();
+      await loadExamState(true);
     } finally {
       setSubmitting(false);
     }
@@ -271,7 +274,7 @@ export function CandidateExamPage() {
               <p>{exam.instructions}</p>
             </div>
           )}
-          <button type="button" className="btn btn-secondary" onClick={loadExamState} disabled={loading}>
+          <button type="button" className="btn btn-secondary" onClick={() => void loadExamState()} disabled={loading}>
             {loading ? 'Checking...' : 'Check Availability'}
           </button>
         </div>
