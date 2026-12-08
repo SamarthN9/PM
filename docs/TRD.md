@@ -68,8 +68,9 @@ tests/                 # Vitest + Supertest integration & security suite
   - `combinedFocusTabThreshold = 3` (`FOCUS_LOSS` + `TAB_SWITCH`) -> creates `REPEATED_FOCUS_OR_TAB_SWITCH` flag
   - `unauthorizedAccessThreshold = 1` (`UNAUTHORIZED_RESOURCE_ACCESS`) -> creates `UNAUTHORIZED_RESOURCE_ACCESS` flag
   - `FOCUS_REGAIN` and `EXAM_SUBMITTED` are recorded for timeline review without triggering flags.
+- Optional `clientEventId` per attempt deduplicates retried event submissions (`@@unique([attemptId, clientEventId])`) so retries cannot inflate counts.
 - Each `(attemptId, ruleCode)` produces at most one `IntegrityFlag` so original flag evidence and review state are preserved.
-- Flags never automatically disqualify an attempt or alter scores.
+- Flags never automatically disqualify an attempt or alter scores. Resolved appeals (`RESOLVED`) are immutable.
 
 ### 3.4 Tamper-Evident Audit Chain (SR-04)
 - `AuditRecord` rows are appended inside a PostgreSQL transaction using `pg_advisory_xact_lock` to preserve a strict linear `sequence`.

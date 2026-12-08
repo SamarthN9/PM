@@ -57,6 +57,12 @@ describe('Tamper-Evident Audit Chain & Verification', () => {
     expect(verifyAfterModify.body.brokenAtSequence).toBe(2);
     expect(verifyAfterModify.body.brokenRecordId).toBe(secondRecord!.id);
 
+    // Verification must not silently repair or rewrite a corrupted chain
+    const verifyRepeat = await adminAgent.get('/api/audit/verify');
+    expect(verifyRepeat.status).toBe(200);
+    expect(verifyRepeat.body.valid).toBe(false);
+    expect(verifyRepeat.body.brokenAtSequence).toBe(2);
+
     // Restore record #2? Better: test deletion detection by creating a fresh sequence or deleting record #1
     await prisma.auditRecord.delete({ where: { id: secondRecord!.id } });
 
