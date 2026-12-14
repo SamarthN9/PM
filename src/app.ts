@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
@@ -14,7 +16,15 @@ export function createApp() {
   app.disable('x-powered-by');
   if (env.NODE_ENV === 'production') {
     app.set('trust proxy', 1);
+    app.use((req, res, next) => {
+      if (req.headers['x-forwarded-proto'] === 'http' && req.headers.host) {
+        res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+        return;
+      }
+      next();
+    });
   }
+
   app.use(helmet());
   app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -38,8 +48,28 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/candidate', candidateRouter);
+  app.use('/api', notFoundHandler);
 
-  app.use(notFoundHandler);
+  const frontendDistDir = path.resolve(process.cwd(), 'frontend/dist');
+  const frontendIndexHtml = path.join(frontendDistDir, 'index.html');
+
+  if (env.NODE_ENV === 'production' && fs.existsSync(frontendIndexHtml)) {
+    app.use(
+      '/assets',
+      express.static(path.join(frontendDistDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true
+      })
+    );
+    app.use(express.static(frontendDistDir, { index: false }));
+    app.get('/{*splat}', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.sendFile(frontendIndexHtml);
+    });
+  } else {
+    app.use(notFoundHandler);
+  }
+
   app.use(errorHandler);
 
   return app;

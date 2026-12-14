@@ -1,0 +1,75 @@
+name: ProctorX DevSecOps CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: proctorx_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres_ci_password@localhost:5432/proctorx_test?schema=public
+      TEST_DATABASE_URL: postgresql://postgres:postgres_ci_password@localhost:5432/proctorx_test?schema=public
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Verify no committed secrets or .env files
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\..*)' | grep -v '\.env\.example$'; then
+            echo "ERROR: Environment file committed to repository"
+            exit 1
+          fi
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Install frontend dependencies
+        run: cd frontend && npm ci
+
+      - name: Generate Prisma client & apply migrations
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+
+      - name: TypeScript checks (backend & frontend)
+        run: |
+          npm run typecheck
+          cd frontend && npm run typecheck
+
+      - name: Backend integration & security tests
+        run: npm test
+
+      - name: Frontend component tests
+        run: cd frontend && npm test
+
+      - name: Production dependency audits
+        run: |
+          cd frontend && npm audit --omit=dev
+          cd .. && npm audit --omit=dev --audit-level=critical
+
+      - name: Build backend & frontend production bundles
+        run: npm run build:all
