@@ -101,3 +101,65 @@ tests/                 # Vitest + Supertest integration & security suite
   - `POST /api/candidate/attempts/:attemptId/integrity-events`
   - `GET /api/candidate/flags`
   - `POST /api/candidate/appeals`, `GET /api/candidate/appeals`
+
+---
+
+## 5. Deliverable 3 — Design Pack
+
+### 5.1 Just-in-Time Question Delivery Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Candidate
+    participant Browser as "React SPA (Browser)"
+    participant API as "Express Backend"
+    participant DB as "PostgreSQL 17"
+
+    Note over Candidate,DB: Phase A — 15 Minutes Before Start Time (Historic Attack Prevented)
+    Candidate->>Browser: Opens exam page before startTime
+    Browser->>API: GET /api/candidate/exams/:examId (httpOnly cookie)
+    API->>DB: Verify Session, Role=CANDIDATE, Assignment, Published
+    DB-->>API: Exam metadata & instructions (no questions)
+    API-->>Browser: 200 OK {status: "UPCOMING", instructions} (Cache-Control: no-store)
+    Candidate->>API: Direct bypass GET /api/candidate/exams/:examId/questions
+    API->>API: Check serverNow < exam.startTime
+    API->>DB: Append UNAUTHORIZED_QUESTION_ACCESS AuditRecord
+    API-->>Candidate: 403 EXAM_NOT_STARTED (zero question text or options)
+
+    Note over Candidate,DB: Phase B — Authorized Start & JIT Delivery
+    Candidate->>Browser: Clicks Start Examination at serverNow >= startTime
+    Browser->>API: POST /api/candidate/exams/:examId/start
+    API->>DB: Verify startTime <= serverNow < endTime, create Attempt(IN_PROGRESS) + AuditRecord
+    DB-->>API: Attempt {id, expiresAt}
+    API-->>Browser: 201 Created {attempt}
+    Browser->>API: GET /api/candidate/exams/:examId/questions
+    API->>DB: Verify IN_PROGRESS Attempt & window, fetch Questions (strip correctOptionIndex)
+    DB-->>API: Questions without correctOptionIndex
+    API-->>Browser: 200 OK {questions, remainingSeconds} (Cache-Control: no-store)
+```
+
+### 5.2 Deployment Diagram (Same-Origin Render Architecture)
+
+```mermaid
+flowchart LR
+    Browser["Candidate / Admin Browser"] -->|"HTTPS (TLS 1.2+)"| RenderEdge["Render Edge Proxy (Terminates TLS, sets X-Forwarded-Proto)"]
+    RenderEdge -->|"HTTP/1.1 internal"| NodeSvc["ProctorX Node.js + Express Service (dist/src/server.js)"]
+    subgraph WebService["Single Render Web Service (proctorx)"]
+        NodeSvc --> StaticSPA["Static React SPA (frontend/dist/assets immutable + index.html no-store)"]
+        NodeSvc --> RestAPI["REST API (/api/*, Zod, Auth, JIT Delivery, Audit Chain)"]
+    end
+    RestAPI -->|"TLS / Internal Private Network + Prisma ORM"| PgDB[("Render Managed PostgreSQL 17 (proctorx-db)")]
+```
+
+### 5.3 Data Protection, Production Config & Rollback Design
+
+- **In-Transit Protection:** Render terminates HTTPS externally; `app.set('trust proxy', 1)` + Express middleware redirects `x-forwarded-proto === 'http'` (`301`) to `https://` in production.
+- **Session & Credential Protection:** Passwords hashed with 16-byte random salt + `crypto.scrypt` (`64`-byte derived key) verified via `crypto.timingSafeEqual`. Sessions stored as SHA-256 `tokenHash` in PostgreSQL; cookie attributes in production: `HttpOnly`, `SameSite=Lax`, `Secure=true`, `Path=/`.
+- **Anti-Caching & Bundle Isolation:** All candidate metadata and `/questions` responses carry `Cache-Control: no-store, no-cache, must-revalidate, private`. Built `frontend/dist/index.html` carries `Cache-Control: no-store` while hashed `/assets/*` bundles carry `max-age=1y, immutable`. Zero question data, credentials, or keys exist in static assets.
+- **Production Admin Bootstrap:** `prisma/seed.ts` refuses `NODE_ENV === 'production'`. Initial production admin provisioning uses `npm run db:bootstrap-admin` (`prisma/bootstrap-admin.ts`), which requires `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` (min 12 chars) from environment variables and runs only if zero `ADMIN` users exist.
+- **Rollback & Recovery Procedure:**
+  1. *Application rollback:* In Render Dashboard -> **Events / Deploys**, select the last known-good deploy and trigger **Rollback to this deploy** (restarts the service on the prior commit/build).
+  2. *Migration compatibility:* Prisma migrations (`prisma migrate deploy`) are forward-only; before rolling back code across a breaking schema change, restore a Render PostgreSQL point-in-time / pre-deploy snapshot or deploy a forward-compatible corrective migration.
+  3. *Emergency containment:* Suspend the Render Web Service or clear/rotate active `Session` rows in PostgreSQL if a credential or session issue is suspected.
+  4. *Diagnostics:* Inspect Render Web Service **Logs** and **Metrics**, and run `GET /api/audit/verify` (as `ADMIN`) to verify audit-chain integrity.

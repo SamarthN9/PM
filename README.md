@@ -2,7 +2,7 @@
 
 Remote examination platform with server-controlled question delivery, deterministic integrity monitoring, administrator review, candidate appeals, and a tamper-evident audit trail.
 
-**Current status:** Phase 4 (Integration and browser end-to-end validation complete; not deployed).
+**Current status:** Phases 1–4 verified; Phase 5 production configuration & academic deliverables ready (live Render deployment awaiting Render login, GitHub remote, and plan approval).
 
 ## Prerequisites
 
@@ -68,13 +68,17 @@ The seed script creates clearly synthetic local-only accounts (`prisma/seed.ts`)
 - Start development server: `npm run dev`
 - Type check: `npm run typecheck`
 - Production build: `npm run build`
+- Combined production build (backend + frontend): `npm run build:all`
+- Production initial admin bootstrap (env-driven, only if no admin exists): `npm run db:bootstrap-admin`
 - Start built server: `npm start`
 - Run backend test suite: `npm test`
 - Run live browser E2E suite (Playwright + Chromium against test DB): `npm run test:e2e`
 
-## Documentation
+## Documentation & Deliverables
 
 - Product Requirements: [docs/CORE_PRD.md](./docs/CORE_PRD.md)
-- Technical Reference: [docs/TRD.md](./docs/TRD.md)
-- Testing Plan & Results: [docs/testing.md](./docs/testing.md)
+- Software Requirements Specification (SRS): [docs/SRS.md](./docs/SRS.md)
+- Technical Reference & Design Pack (Sequence, Deployment, Rollback): [docs/TRD.md](./docs/TRD.md)
+- Security Test Plan & Accuracy Evaluation Plan: [docs/testing.md](./docs/testing.md)
+- Project Report, FP/COCOMO Estimation, Risk Register & Ethics Note: [docs/report.md](./docs/report.md)
 - Implementation Status: [docs/updateme.md](./docs/updateme.md)
