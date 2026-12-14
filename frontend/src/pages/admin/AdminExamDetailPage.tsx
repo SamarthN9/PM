@@ -38,6 +38,14 @@ export function AdminExamDetailPage() {
   const [marks, setMarks] = useState(1);
   const [addingQuestion, setAddingQuestion] = useState(false);
 
+  // Edit MCQ state
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  const [editPrompt, setEditPrompt] = useState('');
+  const [editOptions, setEditOptions] = useState<string[]>(['', '']);
+  const [editCorrectIndex, setEditCorrectIndex] = useState(0);
+  const [editMarks, setEditMarks] = useState(1);
+  const [savingQuestion, setSavingQuestion] = useState(false);
+
   // Assignment state
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>([]);
   const [assigning, setAssigning] = useState(false);
@@ -443,29 +451,147 @@ export function AdminExamDetailPage() {
         ) : (
           exam.questions.map((q) => (
             <div key={q.id} className="card">
-              <div className="page-header" style={{ marginBottom: '0.5rem' }}>
-                <strong>
-                  Q{q.orderIndex} ({q.marks} marks)
-                </strong>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => handleDeleteQuestion(q.id)}
+              {editingQuestionId === q.id ? (
+                <form
+                  className="form-stack"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!examId) return;
+                    const cleaned = editOptions.map((o) => o.trim()).filter(Boolean);
+                    if (editPrompt.trim().length < 3 || cleaned.length < 2) {
+                      setError('Provide a prompt (3+ chars) and at least 2 options.');
+                      return;
+                    }
+                    setSavingQuestion(true);
+                    setError(null);
+                    setNotice(null);
+                    try {
+                      await adminApi.updateQuestion(examId, q.id, {
+                        prompt: editPrompt.trim(),
+                        options: cleaned,
+                        correctOptionIndex: editCorrectIndex,
+                        marks: Number(editMarks)
+                      });
+                      setEditingQuestionId(null);
+                      setNotice('Question updated.');
+                      await loadAll();
+                    } catch (err) {
+                      setError(
+                        err instanceof ApiClientError ? err.message : 'Failed to update question.'
+                      );
+                    } finally {
+                      setSavingQuestion(false);
+                    }
+                  }}
                 >
-                  Delete
-                </button>
-              </div>
-              <p>{q.prompt}</p>
-              <ol>
-                {q.options.map((opt, idx) => (
-                  <li key={`${q.id}-${idx}`}>
-                    {opt}{' '}
-                    {idx === q.correctOptionIndex && (
-                      <span className="badge badge-success">Correct answer</span>
-                    )}
-                  </li>
-                ))}
-              </ol>
+                  <div className="field">
+                    <label htmlFor={`edit-q-prompt-${q.id}`}>Edit prompt (Q{q.orderIndex})</label>
+                    <textarea
+                      id={`edit-q-prompt-${q.id}`}
+                      required
+                      minLength={3}
+                      value={editPrompt}
+                      onChange={(e) => setEditPrompt(e.target.value)}
+                    />
+                  </div>
+                  {editOptions.map((opt, idx) => (
+                    <div className="field" key={`eq-${q.id}-${idx}`}>
+                      <label htmlFor={`edit-q-${q.id}-opt-${idx}`}>Option {idx + 1}</label>
+                      <input
+                        id={`edit-q-${q.id}-opt-${idx}`}
+                        type="text"
+                        required
+                        value={opt}
+                        onChange={(e) =>
+                          setEditOptions((prev) =>
+                            prev.map((v, i) => (i === idx ? e.target.value : v))
+                          )
+                        }
+                      />
+                    </div>
+                  ))}
+                  <div className="split-grid">
+                    <div className="field">
+                      <label htmlFor={`edit-q-correct-${q.id}`}>Correct option</label>
+                      <select
+                        id={`edit-q-correct-${q.id}`}
+                        value={editCorrectIndex}
+                        onChange={(e) => setEditCorrectIndex(Number(e.target.value))}
+                      >
+                        {editOptions.map((_, idx) => (
+                          <option key={`eqc-${idx}`} value={idx}>
+                            Option {idx + 1}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor={`edit-q-marks-${q.id}`}>Marks</label>
+                      <input
+                        id={`edit-q-marks-${q.id}`}
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={editMarks}
+                        onChange={(e) => setEditMarks(Number(e.target.value))}
+                      />
+                    </div>
+                  </div>
+                  <div className="btn-row">
+                    <button type="submit" className="btn" disabled={savingQuestion}>
+                      {savingQuestion ? 'Saving...' : 'Save Question'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setEditingQuestionId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div className="page-header" style={{ marginBottom: '0.5rem' }}>
+                    <strong>
+                      Q{q.orderIndex} ({q.marks} marks)
+                    </strong>
+                    <div className="btn-row">
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => {
+                          setEditingQuestionId(q.id);
+                          setEditPrompt(q.prompt);
+                          setEditOptions([...q.options]);
+                          setEditCorrectIndex(q.correctOptionIndex);
+                          setEditMarks(q.marks);
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => handleDeleteQuestion(q.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                  <p>{q.prompt}</p>
+                  <ol>
+                    {q.options.map((opt, idx) => (
+                      <li key={`${q.id}-${idx}`}>
+                        {opt}{' '}
+                        {idx === q.correctOptionIndex && (
+                          <span className="badge badge-success">Correct answer</span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
             </div>
           ))
         )}

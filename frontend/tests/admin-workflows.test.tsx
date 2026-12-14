@@ -159,6 +159,19 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
           ]
         });
       }
+      if (url.endsWith('/admin/exams/ex-1/questions/q1') && init?.method === 'PATCH') {
+        return jsonResponse({
+          question: {
+            id: 'q1',
+            examinationId: 'ex-1',
+            orderIndex: 1,
+            prompt: 'Updated HTTPS port?',
+            options: ['80', '443'],
+            correctOptionIndex: 1,
+            marks: 5
+          }
+        });
+      }
       if (url.endsWith('/admin/users')) {
         return jsonResponse({ users: [] });
       }
@@ -263,6 +276,14 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
     renderAdminAt('/admin/exams/ex-1');
     expect(await screen.findByText('5 / 5')).toBeInTheDocument();
     expect(screen.getByText('Correct answer')).toBeInTheDocument();
+
+    // Edit existing draft question inline
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const editPromptBox = screen.getByLabelText(/Edit prompt/i);
+    await user.clear(editPromptBox);
+    await user.type(editPromptBox, 'Updated HTTPS port?');
+    await user.click(screen.getByRole('button', { name: 'Save Question' }));
+    expect(await screen.findByText('Question updated.')).toBeInTheDocument();
 
     // Navigate via top nav to Integrity & Appeals
     await user.click(screen.getByRole('link', { name: 'Integrity & Appeals' }));
