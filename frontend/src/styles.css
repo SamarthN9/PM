@@ -1011,6 +1011,10 @@ input:checked + .bubble {
   border-radius: 12px;
   color: var(--ink);
 }
+.page > .dialog,
+.exam > .dialog {
+  margin: auto;
+}
 .dialog::backdrop {
   background: rgb(23 33 28 / 0.6);
 }
@@ -1335,4 +1339,205 @@ blockquote {
       background-color 0.12s,
       border-color 0.12s;
   }
+}
+
+/* Student side: thick outlines, solid shadows and flat colour. The examiner's side stays plain. ------ */
+.bold {
+  --line: #17211c;
+  --edge: #17211c;
+  --radius: 6px;
+  --yellow: #ffd84a;
+  --blue: #a9d8ff;
+  --rose: #ffc2d1;
+  --mint: #a8ebc5;
+  --coral: #ff9d8a;
+  min-height: 100vh;
+}
+.bold .site-head {
+  border-bottom-width: 3px;
+}
+.bold .site-nav a:not(.btn) {
+  padding: 0.3rem 0.6rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+}
+.bold .site-nav {
+  gap: 0 0.6rem;
+}
+.bold .site-nav a:not(.btn):hover {
+  background: var(--desk);
+}
+.bold .site-nav a[aria-current='page'] {
+  border-color: var(--ink);
+  background: var(--yellow);
+}
+.bold .btn {
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.bold .btn:not(:disabled):hover {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.bold .btn:not(:disabled):active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.bold .btn:disabled {
+  border-color: #9aa59f;
+  box-shadow: none;
+}
+.bold .btn-quiet {
+  background: var(--paper);
+  color: var(--ink);
+}
+.bold .btn-quiet:hover {
+  background: var(--yellow);
+}
+.bold :is(.next-exam, .sample, .callout, .case, .notice, .answer-sheet, .dialog, .empty) {
+  border: 3px solid var(--ink);
+}
+.bold :is(.next-exam, .sample, .callout, .case, .dialog) {
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.bold .next-exam {
+  background: var(--blue);
+}
+.bold .next-available_to_start,
+.bold .next-in_progress {
+  background: var(--mint);
+}
+.bold .next-locked {
+  background: var(--coral);
+}
+.bold .sample {
+  background: var(--yellow);
+}
+.bold .callout {
+  background: var(--mint);
+}
+.bold .callout-wait {
+  background: var(--blue);
+}
+.bold .callout-locked {
+  background: var(--coral);
+}
+.bold .choice input:checked + span {
+  background: var(--ink);
+}
+.bold .choice label:hover input:not(:checked) + span {
+  background: var(--rose);
+}
+.bold .tag {
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+.bold .tag-good {
+  background: var(--mint);
+}
+.bold .tag-wait {
+  background: var(--yellow);
+}
+.bold .tag-bad {
+  background: var(--coral);
+}
+.bold .notice-success {
+  background: var(--mint);
+  color: var(--ink);
+}
+.bold .notice-warning {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.bold .progress li {
+  border-top-width: 8px;
+}
+.bold .progress li:not(.done) {
+  border-color: #cdd5cf;
+}
+.bold .exam-bar {
+  border-bottom-width: 3px;
+}
+.bold .exam-time {
+  padding: 0 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--mint);
+}
+.bold .exam-time-low {
+  background: var(--coral);
+  color: var(--ink);
+}
+.bold .option {
+  border-color: var(--ink);
+}
+.bold .option .bubble,
+.bold .answer-sheet .bubble {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.bold .option:hover {
+  background: var(--rose);
+}
+.bold .option:has(input:checked) {
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.bold .option input:checked + .bubble,
+.bold .answer-sheet .bubble-filled {
+  color: #fff;
+}
+.bold .answer-sheet {
+  border-radius: var(--radius);
+  background: var(--rose);
+}
+.bold .guide video {
+  border: 3px solid var(--ink);
+}
+.bold .guide-screen button svg {
+  border: 3px solid var(--ink);
+}
+
+/* Leaving warnings --------------------------------------------------------- */
+.exam-strikes {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.strikes {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+.strikes i {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  font-size: 0.85rem;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+.strikes .used {
+  background: var(--coral, #ff9d8a);
+}
+.dialog-warning {
+  background: var(--yellow);
+}
+.dialog-warning .strikes i {
+  width: 3rem;
+  height: 3rem;
+  border-width: 3px;
+  font-size: 1.6rem;
+}
+.dialog-warning h2 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.9rem;
+}
+.dialog-warning .btn {
+  margin-top: 0.5rem;
 }

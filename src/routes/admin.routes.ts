@@ -7,8 +7,9 @@ import { AppError } from '../lib/errors';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { getUuidParam, validateUuidParams } from '../middleware/params';
 import { validateBody } from '../middleware/validate';
-import { recordAuditEvent } from '../services/audit.service';
+import { appendAuditRecordInTx, recordAuditEvent } from '../services/audit.service';
 import { assertExamEditableBeforeStart, finalizeExpiredAttempts } from '../services/exam.service';
+import { applyAppealToLockInTx, applyReviewToLockInTx } from '../services/lock.service';
 
 const createCandidateSchema = z.object({
   email: z.string().email().transform((v) => v.trim().toLowerCase()),
@@ -559,30 +560,34 @@ adminRouter.post(
       throw new AppError(404, 'FLAG_NOT_FOUND', 'Integrity flag not found');
     }
 
-    const updated = await prisma.integrityFlag.update({
-      where: { id: flagId },
-      data: {
-        reviewStatus: body.reviewStatus,
-        reviewNotes: body.reviewNotes,
-        reviewedById: req.user!.id,
-        reviewedAt: new Date()
-      }
-    });
+    const updated = await prisma.$transaction(async (tx) => {
+      const updated = await tx.integrityFlag.update({
+        where: { id: flagId },
+        data: {
+          reviewStatus: body.reviewStatus,
+          reviewNotes: body.reviewNotes,
+          reviewedById: req.user!.id,
+          reviewedAt: new Date()
+        }
+      });
 
-    await recordAuditEvent({
-      eventType: 'INTEGRITY_FLAG_REVIEWED',
-      actorId: req.user!.id,
-      relevantEntityIds: {
-        integrityFlagId: updated.id,
-        attemptId: updated.attemptId,
-        examinationId: updated.examinationId,
-        candidateId: updated.candidateId
-      },
-      eventData: {
-        previousReviewStatus: existing.reviewStatus,
-        reviewStatus: updated.reviewStatus,
-        reviewNotes: updated.reviewNotes
-      }
+      await appendAuditRecordInTx(tx, {
+        eventType: 'INTEGRITY_FLAG_REVIEWED',
+        actorId: req.user!.id,
+        relevantEntityIds: {
+          integrityFlagId: updated.id,
+          attemptId: updated.attemptId,
+          examinationId: updated.examinationId,
+          candidateId: updated.candidateId
+        },
+        eventData: {
+          previousReviewStatus: existing.reviewStatus,
+          reviewStatus: updated.reviewStatus,
+          reviewNotes: updated.reviewNotes
+        }
+      });
+      await applyReviewToLockInTx(tx, updated, req.user!.id);
+      return updated;
     });
 
     res.status(200).json({ flag: updated });
@@ -613,7 +618,10 @@ adminRouter.post(
     const appealId = getUuidParam(req, 'appealId');
     const body = req.body as z.infer<typeof reviewAppealSchema>;
 
-    const existing = await prisma.appeal.findUnique({ where: { id: appealId } });
+    const existing = await prisma.appeal.findUnique({
+      where: { id: appealId },
+      include: { integrityFlag: { select: { ruleCode: true } } }
+    });
     if (!existing) {
       throw new AppError(404, 'APPEAL_NOT_FOUND', 'Appeal not found');
     }
@@ -622,35 +630,45 @@ adminRouter.post(
     }
 
     const isResolving = body.status === AppealStatus.RESOLVED;
-    const updated = await prisma.appeal.update({
-      where: { id: appealId },
-      data: {
-        status: body.status,
-        ...(isResolving
-          ? {
-              decision: body.decision,
-              decisionReason: body.decisionReason,
-              decidedById: req.user!.id,
-              decidedAt: new Date()
-            }
-          : {})
-      }
-    });
+    const updated = await prisma.$transaction(async (tx) => {
+      const updated = await tx.appeal.update({
+        where: { id: appealId },
+        data: {
+          status: body.status,
+          ...(isResolving
+            ? {
+                decision: body.decision,
+                decisionReason: body.decisionReason,
+                decidedById: req.user!.id,
+                decidedAt: new Date()
+              }
+            : {})
+        }
+      });
 
-    await recordAuditEvent({
-      eventType: 'APPEAL_REVIEWED',
-      actorId: req.user!.id,
-      relevantEntityIds: {
-        appealId: updated.id,
-        integrityFlagId: updated.integrityFlagId,
-        attemptId: updated.attemptId,
-        candidateId: updated.candidateId
-      },
-      eventData: {
-        status: updated.status,
-        decision: updated.decision ?? null,
-        decisionReason: updated.decisionReason ?? null
+      await appendAuditRecordInTx(tx, {
+        eventType: 'APPEAL_REVIEWED',
+        actorId: req.user!.id,
+        relevantEntityIds: {
+          appealId: updated.id,
+          integrityFlagId: updated.integrityFlagId,
+          attemptId: updated.attemptId,
+          candidateId: updated.candidateId
+        },
+        eventData: {
+          status: updated.status,
+          decision: updated.decision ?? null,
+          decisionReason: updated.decisionReason ?? null
+        }
+      });
+      if (updated.decision) {
+        await applyAppealToLockInTx(
+          tx,
+          { attemptId: updated.attemptId, ruleCode: existing.integrityFlag.ruleCode, decision: updated.decision },
+          req.user!.id
+        );
       }
+      return updated;
     });
 
     res.status(200).json({ appeal: updated });

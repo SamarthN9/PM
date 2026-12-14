@@ -37,10 +37,13 @@ It also checks that the page made no request for questions, that replies carry `
 | **SEC-10** | **Peeking at another paper during an exam:** a candidate sitting exam A requests the questions of exam B. | Supertest (`tests/fairness-fixes.test.ts`) | **Pass:** Refused with `403`, no question text returned, and a human review is requested on the attempt in progress. |
 | **SEC-11** | **Rewriting a decision:** a reviewer changes an earlier decision and its notes. | Supertest (`tests/fairness-fixes.test.ts`) | **Pass:** Both decisions and both reasons remain in the audit trail. |
 | **SEC-12** | **Demo tools in production:** request the demo accounts or create a sample exam on the live system. | Supertest (`tests/sample-exam.test.ts`) | **Pass:** `404` for both. Outside production, a sample exam's questions are still refused before its start time. |
+| **SEC-13** | **Getting round the lock:** a locked candidate refreshes, restarts, asks for the questions or sends an answer directly. | Supertest (`tests/exam-lock.test.ts`) + Playwright | **Pass:** Refused with `409 ATTEMPT_LOCKED`. After an accepted appeal, the time returned matches the time lost, and the audit chain stays valid. |
 
 ## 4. Security checks in the pipeline (shift left)
 
 These run on every push and pull request, in `.github/workflows/ci.yml`. A failure marks the change as failed. To make it impossible to merge a failed change, turn on branch protection for `main` in GitHub. They suit automation because the right answer is known in advance.
+
+![Figure 1. What happens to every change](../flowcharts/09-security-pipeline.png)
 
 | Gate | What it stops |
 | --- | --- |
@@ -48,7 +51,7 @@ These run on every push and pull request, in `.github/workflows/ci.yml`. A failu
 | Static analysis (CodeQL) | Injection and other known unsafe code patterns |
 | Type checking | Missing or misused fields, such as an answer key in a reply |
 | Dependency audit | Known vulnerabilities in packages that ship |
-| Backend security tests | Access-control, timing, race and audit-chain failures (SEC-02 to SEC-12) |
+| Backend security tests | Access-control, timing, race and audit-chain failures (SEC-02 to SEC-13) |
 | Browser test of the original attack | The return of the historic breach (SEC-01) |
 | Production build | Code that works only in development |
 
@@ -67,7 +70,7 @@ These need a person, because the attacker's next step depends on what the last o
 | --- | --- |
 | Finding the paper early by a route nobody listed: proxies, browser extensions, memory, timing differences | The suite checks only the places we thought of |
 | Chaining small weaknesses, such as a guessed ID and a stale session | Each step looks harmless alone |
-| Evading the integrity rules: a second device, a virtual machine, blocked event requests | Needs human creativity |
+| Evading the integrity rules: a second device, a virtual machine, blocked event requests. A candidate who blocks the event request is never warned or locked | Needs human creativity |
 | Password guessing and request flooding on the live host | There is **no login rate limit yet**; depends on hosting |
 | Cookie flags, HTTPS and headers on the deployed site | Depends on the real proxy |
 | Removing the newest audit records with database access | Needs a comparison with a fingerprint kept elsewhere |

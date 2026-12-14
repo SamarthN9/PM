@@ -9,19 +9,21 @@ import { formatDateTime, formatDuration, formatTime } from '../../lib/format';
 import { useLiveData, useServerNow } from '../../lib/hooks';
 import type { CandidateExamSummary } from '../../types/api';
 
-const URGENCY = { IN_PROGRESS: 0, AVAILABLE_TO_START: 1, UPCOMING: 2, SUBMITTED: 3, EXPIRED: 4 };
+const URGENCY = { IN_PROGRESS: 0, LOCKED: 0, AVAILABLE_TO_START: 1, UPCOMING: 2, SUBMITTED: 3, EXPIRED: 4 };
 
 function NextExam({ exam, now }: { exam: CandidateExamSummary; now: number }) {
   const untilStart = Math.ceil((new Date(exam.startTime).getTime() - now) / 1000);
-  const untilEnd = Math.ceil((new Date(exam.endTime).getTime() - now) / 1000);
+  // An attempt can end later than the exam, if time was returned after a lock.
+  const untilEnd = Math.ceil((new Date(exam.attempt?.expiresAt ?? exam.endTime).getTime() - now) / 1000);
   const copy = {
     IN_PROGRESS: { when: `Time left: ${formatDuration(untilEnd)}`, button: 'Continue exam' },
+    LOCKED: { when: 'Locked. Your answers are saved.', button: 'Open' },
     AVAILABLE_TO_START: { when: `Open now. Closes at ${formatTime(exam.endTime)}.`, button: 'Go to exam' },
     UPCOMING: { when: `Starts in ${formatDuration(untilStart)}`, button: 'Open' }
-  }[exam.status as 'IN_PROGRESS' | 'AVAILABLE_TO_START' | 'UPCOMING'];
+  }[exam.status as 'IN_PROGRESS' | 'LOCKED' | 'AVAILABLE_TO_START' | 'UPCOMING'];
 
   return (
-    <section className="next-exam" aria-labelledby="next-exam-title">
+    <section className={`next-exam next-${exam.status.toLowerCase()}`} aria-labelledby="next-exam-title">
       <div>
         <h2 id="next-exam-title">{exam.title}</h2>
         <p className="next-exam-when">{copy.when}</p>

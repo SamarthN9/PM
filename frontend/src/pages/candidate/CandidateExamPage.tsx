@@ -7,6 +7,8 @@ import { useDemo } from '../../components/SampleExam';
 import { Loading, Notice, PageHead } from '../../components/ui';
 import { formatClock, formatDateTime, formatDuration, formatTime, optionLetter } from '../../lib/format';
 import { errorText, useLeaveNotice, useServerNow, wasReopened } from '../../lib/hooks';
+import { LeaveWarning, Strikes } from './LeaveWarning';
+import { LockedExam } from './LockedExam';
 import type { CandidateExamSummary, CandidateQuestion, CandidateQuestionsPayload } from '../../types/api';
 
 const BACK = { to: '/candidate', label: 'My exams' };
@@ -54,6 +56,7 @@ export function CandidateExamPage() {
   const checking = useRef(false);
   const startedHere = useRef(false);
   const [reopened, setReopened] = useState(false);
+  const wasLocked = useRef(false);
 
   const refresh = useCallback(async () => {
     if (checking.current) return;
@@ -62,6 +65,11 @@ export function CandidateExamPage() {
       const res = await candidateApi.getExam(examId);
       // Security rule: ask for questions only when the server says an attempt is in progress.
       const open = res.exam.status === 'IN_PROGRESS' && res.exam.attempt?.status === 'IN_PROGRESS';
+      // Waiting on the locked page is not leaving the exam.
+      if (res.exam.status === 'LOCKED') {
+        startedHere.current = wasLocked.current = true;
+        setReopened(false);
+      }
       const nextPaper = open ? await candidateApi.getQuestions(examId) : null;
       if (nextPaper && !startedHere.current) {
         startedHere.current = true;
@@ -128,8 +136,18 @@ export function CandidateExamPage() {
   }
 
   if (exam.status === 'IN_PROGRESS' && paper) {
-    return <ExamPaper key={paper.attemptId} exam={exam} paper={paper} reopened={reopened} onClosed={refresh} />;
+    return (
+      <ExamPaper
+        key={paper.attemptId}
+        exam={exam}
+        paper={paper}
+        reopened={reopened}
+        unlocked={wasLocked.current}
+        onClosed={refresh}
+      />
+    );
   }
+  if (exam.status === 'LOCKED') return <LockedExam exam={exam} onChange={refresh} />;
 
   const rules = (
     <>
@@ -142,7 +160,8 @@ export function CandidateExamPage() {
       <section>
         <h2>During the exam</h2>
         <ul className="plain-list">
-          <li>Stay on this page. Leaving it three times asks a person to review.</li>
+          <li>Stay on this page. If you leave, you get a warning. The third time, your exam locks.</li>
+          <li>A locked exam keeps your answers and your time. You can appeal.</li>
           <li>No camera. No microphone.</li>
           <li>When time runs out, your answers are handed in for you.</li>
         </ul>
@@ -218,11 +237,13 @@ function ExamPaper({
   exam,
   paper,
   reopened,
+  unlocked,
   onClosed
 }: {
   exam: CandidateExamSummary;
   paper: CandidateQuestionsPayload;
   reopened: boolean;
+  unlocked: boolean;
   onClosed: () => Promise<void>;
 }) {
   const { attemptId } = paper;
@@ -236,7 +257,12 @@ function ExamPaper({
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   const unsavedRef = useRef<Record<string, number>>({});
   const questionHeading = useRef<HTMLHeadingElement>(null);
-  const { leftWindow, dismiss } = useLeaveNotice(attemptId, reopened);
+  const { leftWindow, leaving, dismiss } = useLeaveNotice(attemptId, {
+    reopened,
+    initial: paper.leaving,
+    onLocked: () => void onClosed()
+  });
+  const [welcomeBack, setWelcomeBack] = useState(unlocked);
 
   // Display only. The server decides when time is up; at zero we ask it once a second until it agrees.
   const now = useServerNow(paper.serverTime);
@@ -314,6 +340,11 @@ function ExamPaper({
     <div className="page exam-live">
       <div className="exam-bar">
         <h1>{exam.title}</h1>
+        {leaving && !leaving.reviewRequested && (
+          <p className="exam-strikes">
+            Warnings <Strikes leaving={leaving} />
+          </p>
+        )}
         <p className="exam-save" role="status">
           {saveMessage}
         </p>
@@ -322,16 +353,17 @@ function ExamPaper({
         </p>
       </div>
 
-      {leftWindow && (
+      <LeaveWarning open={leftWindow} leaving={leaving} onClose={dismiss} />
+      {welcomeBack && (
         <Notice
-          tone="info"
+          tone="success"
           action={
-            <button type="button" className="btn btn-quiet" onClick={dismiss}>
+            <button type="button" className="btn btn-quiet" onClick={() => setWelcomeBack(false)}>
               OK
             </button>
           }
         >
-          You left the exam page. This was noted.
+          <strong>Your exam is unlocked.</strong> The time you lost has been added back.
         </Notice>
       )}
       {saveError && (

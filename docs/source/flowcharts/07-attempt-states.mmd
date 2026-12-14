@@ -1,0 +1,11 @@
+flowchart TD
+A(["Not started"]):::ask -- "Start" --> B(["In progress"]):::student
+B -- "Third absence" --> C(["Locked"]):::stop
+C -- "Cleared, or appeal accepted" --> B
+B -- "Finish, or time runs out" --> D(["Submitted"]):::server
+C -- "Appeal not accepted, or student hands in" --> D
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

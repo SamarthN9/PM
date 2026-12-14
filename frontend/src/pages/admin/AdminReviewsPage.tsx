@@ -2,14 +2,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { adminApi } from '../../api/proctorx';
 import { WatchGuide } from '../../components/Guides';
 import { Loading, Notice, PageHead, StatusTag } from '../../components/ui';
-import { flagTitle, formatDateTime } from '../../lib/format';
+import { flagTitle, formatDateTime, needsDecision } from '../../lib/format';
 import { useLiveData } from '../../lib/hooks';
 import type { AdminFlagSummary } from '../../types/api';
 
 const VIEWS: Record<string, { label: string; match: (f: AdminFlagSummary) => boolean; none: string }> = {
   waiting: {
     label: 'Need a decision',
-    match: (f) => f.reviewStatus === 'PENDING',
+    match: needsDecision,
     none: 'No reviews are waiting for a decision.'
   },
   appeals: {
@@ -61,7 +61,8 @@ export function AdminReviewsPage() {
               </span>
             </div>
             <div className="tags">
-              <StatusTag status={flag.reviewStatus} />
+              {flag.attempt.status === 'LOCKED' && <StatusTag status="LOCKED" />}
+              {(needsDecision(flag) || flag.reviewStatus !== 'PENDING') && <StatusTag status={flag.reviewStatus} />}
               {flag.appeal && (
                 <StatusTag
                   status={flag.appeal.decision ?? flag.appeal.status}

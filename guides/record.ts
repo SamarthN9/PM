@@ -226,28 +226,41 @@ test('appeal a review', async ({ browser }) => {
   await new Promise((r) => setTimeout(r, 5500));
   await film(browser, { id: 'appeal', role: 'CANDIDATE', title: 'If you leave the page', start: `/candidate/exams/${id}` }, async (s) => {
     const other = s.page.locator('#other');
-    const leaveAndReturn = async (answer: string) => {
+    const leaveAndReturn = async () => {
       await other.evaluate((el) => el.removeAttribute('hidden'));
       await s.click(other);
       await s.wait(500);
       await other.evaluate((el) => el.setAttribute('hidden', ''));
-      await s.click(s.app.getByText(answer, { exact: true }));
     };
+    const back = s.app.getByRole('button', { name: 'Back to my exam' });
     await s.click(s.app.getByRole('button', { name: 'Start exam' }));
-    await s.step('Leaving the exam page is noted');
-    await leaveAndReturn('Queue');
-    await s.step('Once or twice is ignored. Three times asks for a review');
-    await leaveAndReturn('Stack');
-    await leaveAndReturn('Stack');
-    await s.click(s.app.getByRole('button', { name: 'Finish exam' }));
-    await s.click(s.app.getByRole('button', { name: 'Yes, hand it in' }));
-    await s.step('Open Reviews and appeals');
-    await s.click(s.app.getByRole('main').getByRole('link', { name: 'Reviews and appeals' }));
+    await s.click(s.app.getByText('Stack', { exact: true }));
+    await s.step('Leave the page and you get a warning');
+    await leaveAndReturn();
+    await s.wait(1200);
+    await s.click(back);
+    await s.step('The second one is your last warning');
+    await leaveAndReturn();
+    await s.wait(1200);
+    await s.click(back);
+    await s.step('The third time, your exam locks. Your answers are safe');
+    await leaveAndReturn();
+    await s.app.getByText('Your exam is locked').waitFor();
+    await s.wait(1800);
     await s.step('Tell us what happened, then send');
     await s.type(s.app.getByLabel('Tell us what happened'), 'Message pop-ups kept taking over my screen.');
     await s.click(s.app.getByRole('button', { name: 'Send my appeal' }));
     await s.app.getByText('You sent an appeal').waitFor();
-    await s.step('The answer will appear here');
+    await s.step('Wait here while a person decides');
+    const examiner = await browser.newContext({ baseURL: 'http://127.0.0.1:5183' });
+    await signIn(examiner.request, EXAMINER);
+    const { appeals } = await (await examiner.request.get('/api/admin/appeals')).json();
+    await examiner.request.post(`/api/admin/appeals/${appeals[0].id}/review`, {
+      data: { status: 'RESOLVED', decision: 'APPROVED', decisionReason: 'Thank you. Please carry on.' }
+    });
+    await s.app.getByText('Your exam is unlocked.').waitFor();
+    await s.step('Accepted: your exam opens again, with your time back');
+    await s.wait(1200);
   });
 });
 
@@ -276,7 +289,7 @@ test('create an exam', async ({ browser }) => {
   });
 });
 
-/** An exam with three absences and an appeal, ready for an examiner. Returns the flag's id. */
+/** A locked exam with an appeal, ready for an examiner. Returns the flag's id. */
 async function prepareAppeal(browser: Browser): Promise<string> {
   const student = await asStudent(browser);
   const exam = await loadExam(student, 5);
@@ -290,7 +303,6 @@ async function prepareAppeal(browser: Browser): Promise<string> {
       await new Promise((r) => setTimeout(r, 1000));
     }
   }
-  await student.post(`/api/candidate/attempts/${attempt.id}/submit`);
   const { flags } = await (await student.get('/api/candidate/flags')).json();
   await student.post('/api/candidate/appeals', {
     data: { integrityFlagId: flags[0].id, reason: 'Message pop-ups kept taking over my screen.' }
@@ -301,7 +313,7 @@ async function prepareAppeal(browser: Browser): Promise<string> {
 test('review what happened', async ({ browser }) => {
   await prepareAppeal(browser);
   await film(browser, { id: 'review', role: 'ADMIN', title: 'Review what happened', start: '/admin' }, async (s) => {
-    await s.step('Open the waiting review');
+    await s.step('A locked student is waiting. Open the review');
     await s.click(s.app.getByRole('link', { name: 'Open reviews' }));
     await s.click(s.app.getByRole('link', { name: 'Alex Morgan' }));
     await s.step('Read what happened');
@@ -311,6 +323,7 @@ test('review what happened', async ({ browser }) => {
     await s.type(s.app.getByLabel('Why?'), 'Short absences that fit the pop-ups.');
     await s.click(s.app.getByRole('button', { name: 'Save decision' }));
     await s.app.getByText(/Decision saved/).waitFor();
+    await s.step('The student’s exam is open again');
   });
 });
 
@@ -320,7 +333,7 @@ test('answer an appeal', async ({ browser }) => {
   const colleague = await browser.newContext({ baseURL: 'http://127.0.0.1:5183' });
   await signIn(colleague.request, COLLEAGUE);
   await colleague.request.post(`/api/admin/flags/${flagId}/review`, {
-    data: { reviewStatus: 'INCONCLUSIVE', reviewNotes: 'Three short absences. The cause is not clear.' }
+    data: { reviewStatus: 'CONFIRMED_VIOLATION', reviewNotes: 'Left the exam page three times.' }
   });
   await film(browser, { id: 'answer-appeal', role: 'ADMIN', title: 'Answer an appeal', start: '/admin' }, async (s) => {
     await s.step('Open the appeal');
@@ -331,7 +344,7 @@ test('answer an appeal', async ({ browser }) => {
     await s.wait(1500);
     await s.step('Accept it or not, and say why. This is final');
     await s.click(s.app.getByLabel('Accept the appeal', { exact: true }));
-    await s.type(s.app.getByLabel('What should we tell the candidate?'), 'Thank you. No action is needed.');
+    await s.type(s.app.getByLabel('What should we tell the candidate?'), 'Thank you. Please carry on.');
     await s.click(s.app.getByRole('button', { name: 'Send final answer' }));
     await s.app.getByText(/This answer is final/).waitFor();
   });

@@ -1,0 +1,27 @@
+sequenceDiagram
+    autonumber
+    actor C as Candidate
+    participant B as Browser (React)
+    participant A as Server (Express)
+    participant D as PostgreSQL
+
+    Note over C,D: 15 minutes before the start (the original attack)
+    C->>B: Opens the exam page early
+    B->>A: GET /exams/:id
+    A->>D: Check session, role, assignment
+    D-->>A: Title and instructions only
+    A-->>B: 200, status UPCOMING, no-store
+    C->>A: GET /exams/:id/questions, sent directly
+    A->>A: Server clock is before startTime
+    A->>D: Record the refused request
+    A-->>C: 403 EXAM_NOT_STARTED, no questions
+
+    Note over C,D: At or after the start time
+    C->>B: Presses Start exam
+    B->>A: POST /exams/:id/start
+    A->>D: Check the time, create the attempt
+    A-->>B: 201, attempt in progress
+    B->>A: GET /exams/:id/questions
+    A->>D: Check the attempt, read the questions
+    D-->>A: Questions without correct answers
+    A-->>B: 200, questions, no-store

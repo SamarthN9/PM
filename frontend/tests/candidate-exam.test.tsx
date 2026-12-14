@@ -317,4 +317,104 @@ describe('Candidate Dashboard, JIT Exam Delivery, Saving, Submission & Appeals',
       await screen.findByText('You sent an appeal')
     ).toBeInTheDocument();
   });
+
+  it('warns each time the candidate leaves, then shows the locked page with an appeal, and reopens when unlocked', async () => {
+    let left = 0;
+    let unlocked = false;
+    const locked = () => left >= 3 && !unlocked;
+    const attempt = () => ({
+      id: 'att-1',
+      status: locked() ? 'LOCKED' : 'IN_PROGRESS',
+      startedAt: '2026-12-10T10:00:00.000Z',
+      expiresAt: '2026-12-10T11:00:00.000Z',
+      lockedAt: locked() ? '2026-12-10T10:20:00.000Z' : null,
+      submittedAt: null
+    });
+    const leaving = () => ({ count: left, limit: 3, reviewRequested: left >= 3 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/me')) {
+          return jsonResponse({ user: { id: 'c1', email: 'c1@proctorx.local', name: 'Cand One', role: 'CANDIDATE' } });
+        }
+        if (url.endsWith('/candidate/exams/exam-1')) {
+          return jsonResponse({
+            serverTime: '2026-12-10T10:20:00.000Z',
+            exam: {
+              id: 'exam-1',
+              title: 'Networks',
+              description: '',
+              instructions: 'Answer all.',
+              startTime: '2026-12-10T10:00:00.000Z',
+              endTime: '2026-12-10T11:00:00.000Z',
+              durationMinutes: 60,
+              status: attempt().status,
+              attempt: attempt()
+            }
+          });
+        }
+        if (url.endsWith('/candidate/exams/exam-1/questions')) {
+          return jsonResponse({
+            examinationId: 'exam-1',
+            attemptId: 'att-1',
+            serverTime: '2026-12-10T10:20:00.000Z',
+            expiresAt: '2026-12-10T11:00:00.000Z',
+            remainingSeconds: 2400,
+            leaving: leaving(),
+            questions: [
+              { id: 'q1', orderIndex: 1, prompt: 'What does TLS do?', options: ['A', 'B'], marks: 1, selectedOptionIndex: 0, savedAt: null }
+            ]
+          });
+        }
+        if (url.endsWith('/integrity-events')) {
+          const { eventType } = JSON.parse(String(init?.body)) as { eventType: string };
+          if (eventType !== 'FOCUS_REGAIN') left += 1;
+          return jsonResponse({ recorded: true, deduplicated: false, eventId: 'e', occurredAt: '', leaving: leaving() }, 201);
+        }
+        if (url.endsWith('/candidate/flags')) {
+          return jsonResponse({
+            flags: [
+              {
+                id: 'f1',
+                attemptId: 'att-1',
+                examinationId: 'exam-1',
+                ruleCode: 'REPEATED_FOCUS_OR_TAB_SWITCH',
+                reason: '',
+                triggeredAt: '2026-12-10T10:20:00.000Z',
+                reviewStatus: 'PENDING',
+                examination: { title: 'Networks' },
+                appeal: null
+              }
+            ]
+          });
+        }
+        return jsonResponse({}, 404);
+      })
+    );
+    const user = userEvent.setup();
+    renderCandidateAt('/candidate/exams/exam-1');
+    await screen.findByText('What does TLS do?');
+
+    const leaveAndReturn = () => {
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    };
+    // Opening a running exam again is itself an absence, so this is the first warning.
+    expect(await screen.findByRole('heading', { name: 'Warning 1 of 3' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to my exam' }));
+    leaveAndReturn();
+    expect(await screen.findByRole('heading', { name: 'Last warning' })).toBeInTheDocument();
+    expect(screen.getByText('If you leave once more, your exam locks.')).toBeInTheDocument();
+    leaveAndReturn();
+
+    expect(await screen.findByRole('heading', { name: 'Your exam is locked' })).toBeInTheDocument();
+    expect(screen.getByText(/clock is stopped with 40 minutes/)).toBeInTheDocument();
+    expect(await screen.findByLabelText('Tell us what happened')).toBeInTheDocument();
+    expect(screen.queryByText('What does TLS do?')).not.toBeInTheDocument();
+
+    unlocked = true; // the page watches the server and opens by itself
+    expect(await screen.findByText('Your exam is unlocked.', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(left).toBe(3); // waiting on the locked page was not counted as leaving
+  }, 10_000);
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClientError } from '../api/client';
 import { candidateApi } from '../api/proctorx';
+import type { LeaveState } from '../types/api';
 
 export function errorText(err: unknown, fallback: string): string {
   return err instanceof ApiClientError ? err.message : fallback;
@@ -72,19 +73,19 @@ async function sendEvent(
   attemptId: string,
   type: 'FOCUS_LOSS' | 'TAB_SWITCH' | 'FOCUS_REGAIN',
   metadata: Record<string, unknown>
-) {
+): Promise<LeaveState | null> {
   // The same id is used for each retry, so the server counts the event once.
   const id = globalThis.crypto?.randomUUID?.() ?? `evt-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      await candidateApi.recordIntegrityEvent(attemptId, type, id, metadata);
-      return;
+      return (await candidateApi.recordIntegrityEvent(attemptId, type, id, metadata)).leaving ?? null;
     } catch (err) {
       const worthRetrying = !(err instanceof ApiClientError) || err.status === 0 || err.status >= 500;
-      if (!worthRetrying) return;
+      if (!worthRetrying) return null;
       await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
     }
   }
+  return null;
 }
 
 /**
@@ -96,16 +97,36 @@ async function sendEvent(
  * Refreshing the page is not leaving it, so unloading is ignored. Closing the exam and opening it
  * again later (`reopened`) is noted once, on return.
  */
-export function useLeaveNotice(attemptId: string | null, reopened = false) {
+export function useLeaveNotice(
+  attemptId: string | null,
+  { reopened = false, initial = null, onLocked }: { reopened?: boolean; initial?: LeaveState | null; onLocked?: () => void } = {}
+) {
   const [leftWindow, setLeftWindow] = useState(false);
+  const [leaving, setLeaving] = useState<LeaveState | null>(initial);
+  const leavingRef = useRef(initial);
+  const onLockedRef = useRef(onLocked);
+  onLockedRef.current = onLocked;
+
+  // The server counts. This only shows its answer, and opens the locked page when it locks the exam.
+  const report = useCallback(
+    async (type: 'FOCUS_LOSS' | 'TAB_SWITCH', metadata: Record<string, unknown>) => {
+      setLeftWindow(true);
+      const state = await sendEvent(attemptId!, type, metadata);
+      if (!state) return;
+      const justLocked = state.reviewRequested && !leavingRef.current?.reviewRequested;
+      leavingRef.current = state;
+      setLeaving(state);
+      if (justLocked) onLockedRef.current?.();
+    },
+    [attemptId]
+  );
   const reopenNoted = useRef(false);
 
   useEffect(() => {
     if (!attemptId || !reopened || reopenNoted.current) return;
     reopenNoted.current = true;
-    setLeftWindow(true);
-    void sendEvent(attemptId, 'TAB_SWITCH', { source: 'browser', reopened: true });
-  }, [attemptId, reopened]);
+    void report('TAB_SWITCH', { source: 'browser', reopened: true });
+  }, [attemptId, reopened, report]);
 
   useEffect(() => {
     if (!attemptId) return;
@@ -118,8 +139,7 @@ export function useLeaveNotice(attemptId: string | null, reopened = false) {
       blurTimer = undefined;
       if (awaySince !== null || unloading) return;
       awaySince = Date.now();
-      setLeftWindow(true);
-      void sendEvent(attemptId, type, { source: 'browser' });
+      void report(type, { source: 'browser' });
     };
     const comeBack = () => {
       if (blurTimer !== undefined) leave('FOCUS_LOSS');
@@ -156,7 +176,7 @@ export function useLeaveNotice(attemptId: string | null, reopened = false) {
       window.removeEventListener('focus', comeBack);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [attemptId]);
+  }, [attemptId, report]);
 
-  return { leftWindow, dismiss: useCallback(() => setLeftWindow(false), []) };
+  return { leftWindow, leaving, dismiss: useCallback(() => setLeftWindow(false), []) };
 }

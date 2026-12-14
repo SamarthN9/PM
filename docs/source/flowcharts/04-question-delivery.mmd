@@ -1,0 +1,15 @@
+flowchart TD
+A["Request for the questions"]:::student --> B{"Signed in and<br/>assigned?"}:::ask
+B -- No --> X1["Refused: 401 or 403"]:::stop
+B -- Yes --> D{"Start time<br/>reached?"}:::ask
+D -- No --> X2["Refused: 403<br/>Request recorded"]:::stop
+D -- Yes --> E{"Started, and<br/>not locked?"}:::ask
+E -- No --> X3["Refused: 403 or 409"]:::stop
+E -- Yes --> F{"Before the<br/>deadline?"}:::ask
+F -- No --> X4["Refused: 403<br/>Request recorded"]:::stop
+F -- Yes --> G["Read the questions, remove the correct<br/>answers, and send them with no-store"]:::server
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

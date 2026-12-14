@@ -1,0 +1,19 @@
+flowchart TD
+B["Sign in: Overview"]:::examiner
+B --> C["Create an exam:<br/>name, start time, length"]:::examiner
+C --> D["Add questions, mark the right<br/>answers and choose students"]:::examiner
+D --> F{"Ready?"}:::ask
+F -- "No: needs a question and a student" --> D
+F -- Yes --> G["Publish"]:::examiner
+G --> H{"Started?"}:::ask
+H -- No --> I["It can still be changed<br/>or turned back into a draft"]:::examiner
+I --> H
+H -- Yes --> J["Exam and questions<br/>can no longer be changed"]:::server
+J --> K["Watch who has started<br/>and who is locked out"]:::examiner
+K --> L["Review, answer appeals,<br/>see the results"]:::examiner
+B --> M["Audit trail:<br/>check that no record was changed"]:::examiner
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

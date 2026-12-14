@@ -50,6 +50,10 @@ export function toLocalInputValue(date: Date): string {
 
 export const optionLetter = (index: number) => String.fromCharCode(65 + index);
 
+/** A decided appeal is final, so it also settles a review that nobody had answered. */
+export const needsDecision = (f: { reviewStatus: string; appeal: { status: string } | null }) =>
+  f.reviewStatus === 'PENDING' && f.appeal?.status !== 'RESOLVED';
+
 export function flagTitle(ruleCode: string): string {
   switch (ruleCode) {
     case 'REPEATED_FOCUS_OR_TAB_SWITCH':
@@ -92,6 +96,8 @@ const AUDIT_LABELS: Record<string, string> = {
   UNAUTHORIZED_EXAM_START_ATTEMPT: 'Early start refused',
   UNAUTHORIZED_QUESTION_ACCESS: 'Request for questions refused',
   ATTEMPT_STARTED: 'Exam started',
+  ATTEMPT_LOCKED: 'Exam locked',
+  ATTEMPT_UNLOCKED: 'Exam unlocked',
   ATTEMPT_SUBMITTED: 'Exam finished',
   ATTEMPT_AUTO_SUBMITTED: 'Exam closed at the deadline',
   INTEGRITY_EVENT_RECORDED: 'Exam activity noted',

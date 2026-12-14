@@ -4,10 +4,11 @@ export type CandidateExamStatus =
   | 'UPCOMING'
   | 'AVAILABLE_TO_START'
   | 'IN_PROGRESS'
+  | 'LOCKED'
   | 'SUBMITTED'
   | 'EXPIRED';
 
-export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'INVALIDATED';
+export type AttemptStatus = 'IN_PROGRESS' | 'LOCKED' | 'SUBMITTED' | 'INVALIDATED';
 
 export type IntegrityEventType =
   | 'FOCUS_LOSS'
@@ -59,8 +60,16 @@ export interface CandidateExamSummary {
     status: AttemptStatus;
     startedAt: string;
     expiresAt: string;
+    lockedAt: string | null;
     submittedAt: string | null;
   } | null;
+}
+
+/** How often the candidate has left the page. At `limit` the exam locks and a review is requested. */
+export interface LeaveState {
+  count: number;
+  limit: number;
+  reviewRequested: boolean;
 }
 
 export interface CandidateQuestion {
@@ -79,6 +88,7 @@ export interface CandidateQuestionsPayload {
   serverTime: string;
   expiresAt: string;
   remainingSeconds: number;
+  leaving: LeaveState;
   questions: CandidateQuestion[];
 }
 

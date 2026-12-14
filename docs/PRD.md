@@ -966,3 +966,7 @@ The following rules were approved by the project owner to resolve Phase 1 implem
 6. **Demonstration Tools (outside production only):**
    - A signed-in user can load a sample exam that starts in 5 to 60 seconds. It is an ordinary exam: every timing, assignment and delivery rule applies to it.
    - The sign-in page offers the local seed accounts in one click. Both tools return `404` when `NODE_ENV=production`.
+7. **Warnings and Exam Lock (requested by the project owner, replaces the review-only part of item 1 for `REPEATED_FOCUS_OR_TAB_SWITCH`):**
+   - Each absence shows the candidate a warning. The third absence locks the attempt (`LOCKED`) until a person decides, and the candidate can appeal from the locked page.
+   - A lock is a pause and not a disqualification: saved answers are kept, the clock stops, and the lost time is returned on unlocking. An attempt can be locked only once.
+   - A review of `NO_VIOLATION` or `INCONCLUSIVE`, or an accepted appeal, unlocks the attempt. A rejected appeal hands in the saved answers, which are marked as usual.

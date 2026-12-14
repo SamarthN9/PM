@@ -1,0 +1,19 @@
+flowchart TD
+A["A review is requested"]:::server --> B["Examiner reads the list of events"]:::examiner
+A --> P["Student sees it in neutral words,<br/>and writes what happened"]:::student
+B --> C{"Decision?"}:::ask
+C -- No problem found --> U["Exam unlocks.<br/>Lost time is returned"]:::server
+C -- Not enough evidence --> U
+C -- A rule was broken --> S["Exam stays locked.<br/>An appeal is still possible"]:::stop
+S --> P
+P --> R["Another examiner answers,<br/>with a written reason"]:::examiner
+R --> T{"Accepted?"}:::ask
+T -- Yes --> U
+T -- No --> V["Saved answers are handed in<br/>and marked as usual"]:::server
+U --> W["Every step and reason is kept<br/>in the audit trail"]:::server
+V --> W
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

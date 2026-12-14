@@ -14,6 +14,7 @@ enum Role {
 
 enum AttemptStatus {
   IN_PROGRESS
+  LOCKED
   SUBMITTED
   INVALIDATED
 }
@@ -139,6 +140,7 @@ model Attempt {
   startedAt     DateTime      @default(now())
   expiresAt     DateTime
   submittedAt   DateTime?
+  lockedAt      DateTime?
   score         Int?
   maxScore      Int?
 

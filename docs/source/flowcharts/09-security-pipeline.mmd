@@ -1,0 +1,17 @@
+flowchart TD
+A["A change is pushed to GitHub"]:::student --> B["Look for secrets<br/>and .env files"]:::server
+B --> C["Check types and build"]:::server
+C --> E["Backend, security<br/>and interface tests"]:::server
+E --> G["Check packages for<br/>known vulnerabilities"]:::server
+G --> H["Repeat the original attack<br/>in a real browser"]:::server
+H --> I{"All passed?"}:::ask
+I -- Yes --> J["The change is ready"]:::server
+I -- No --> K["Marked as failed.<br/>Fix it and push again"]:::stop
+K --> A
+A --> L["CodeQL reads the code<br/>and lists findings"]:::server
+L --> M["A person works<br/>through the findings"]:::examiner
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

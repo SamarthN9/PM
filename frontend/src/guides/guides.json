@@ -17,11 +17,12 @@
     "role": "CANDIDATE",
     "title": "If you leave the page",
     "steps": [
-      "Leaving the exam page is noted",
-      "Once or twice is ignored. Three times asks for a review",
-      "Open Reviews and appeals",
+      "Leave the page and you get a warning",
+      "The second one is your last warning",
+      "The third time, your exam locks. Your answers are safe",
       "Tell us what happened, then send",
-      "The answer will appear here"
+      "Wait here while a person decides",
+      "Accepted: your exam opens again, with your time back"
     ],
     "seconds": 30
   },
@@ -36,18 +37,19 @@
       "Choose who takes it",
       "Publish"
     ],
-    "seconds": 29
+    "seconds": 28
   },
   {
     "id": "review",
     "role": "ADMIN",
     "title": "Review what happened",
     "steps": [
-      "Open the waiting review",
+      "A locked student is waiting. Open the review",
       "Read what happened",
-      "Decide, and say why"
+      "Decide, and say why",
+      "The student’s exam is open again"
     ],
-    "seconds": 16
+    "seconds": 18
   },
   {
     "id": "answer-appeal",

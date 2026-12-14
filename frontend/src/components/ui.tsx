@@ -104,6 +104,7 @@ const STATUS: Record<Status, [label: string, tone: 'plain' | 'good' | 'wait' | '
   UPCOMING: ['Not started yet', 'plain'],
   AVAILABLE_TO_START: ['Open now', 'good'],
   IN_PROGRESS: ['In progress', 'wait'],
+  LOCKED: ['Exam locked', 'bad'],
   SUBMITTED: ['Finished', 'plain'],
   EXPIRED: ['Closed', 'plain'],
   INVALIDATED: ['Cancelled', 'bad'],

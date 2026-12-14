@@ -52,7 +52,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <>
+    <div className={user?.role === 'ADMIN' ? undefined : 'bold'}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -93,6 +93,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main id="main-content" tabIndex={-1} ref={mainRef}>
         {children}
       </main>
-    </>
+    </div>
   );
 }

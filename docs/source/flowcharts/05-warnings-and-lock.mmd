@@ -1,0 +1,21 @@
+flowchart TD
+A["Student leaves the exam page:<br/>another tab, app or window"]:::student --> C["Server records one absence and counts"]:::server
+C --> D{"Count?"}:::ask
+D -- First --> E["Warning 1 of 3"]:::student
+D -- Second --> F["Last warning"]:::student
+E --> G["Back to the exam"]:::student
+F --> G
+G -. leaves again .-> A
+D -- Third --> I["Exam locks. The clock stops,<br/>answers are safe, a review is requested"]:::stop
+I --> J{"Choice?"}:::ask
+J -- Appeals --> K["A person reads both sides"]:::examiner
+J -- Hands in --> L["Saved answers are marked"]:::server
+K --> M{"Accepted?"}:::ask
+M -- Yes --> N["Exam unlocks. The lost time is added back.<br/>It cannot lock a second time"]:::server
+M -- No --> L
+N --> G
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

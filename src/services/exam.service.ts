@@ -3,13 +3,18 @@ import { prisma } from '../db/prisma';
 import { AppError } from '../lib/errors';
 import { appendAuditRecordInTx, recordAuditEvent } from './audit.service';
 import { recordAndEvaluateIntegrityEvent } from './integrity.service';
+import { getLeaveState } from './lock.service';
+import { scoreAttemptInTx } from './scoring.service';
 
 export type CandidateExamStatus =
   | 'UPCOMING'
   | 'AVAILABLE_TO_START'
   | 'IN_PROGRESS'
+  | 'LOCKED'
   | 'SUBMITTED'
   | 'EXPIRED';
+
+const LOCKED_MESSAGE = 'This exam is locked until a person has reviewed it';
 
 export function computeExamEndTime(startTime: Date, durationMinutes: number): Date {
   return new Date(startTime.getTime() + durationMinutes * 60_000);
@@ -29,34 +34,21 @@ export function deriveCandidateExamStatus(params: {
   if (params.attemptStatus === AttemptStatus.INVALIDATED) {
     return 'EXPIRED';
   }
+  if (params.attemptStatus === AttemptStatus.LOCKED) {
+    return 'LOCKED';
+  }
   if (params.now < params.startTime) {
     return 'UPCOMING';
+  }
+  // An attempt has its own deadline, which is later than the exam's if time was returned after a lock.
+  // Overdue attempts are closed before this is called.
+  if (params.attemptStatus === AttemptStatus.IN_PROGRESS) {
+    return 'IN_PROGRESS';
   }
   if (params.now >= endTime) {
     return 'EXPIRED';
   }
-  if (params.attemptStatus === AttemptStatus.IN_PROGRESS) {
-    return 'IN_PROGRESS';
-  }
   return 'AVAILABLE_TO_START';
-}
-
-async function scoreAttemptInTx(tx: Prisma.TransactionClient, attempt: { id: string; examinationId: string }) {
-  const [questions, responses] = await Promise.all([
-    tx.question.findMany({ where: { examinationId: attempt.examinationId } }),
-    tx.response.findMany({ where: { attemptId: attempt.id } })
-  ]);
-  const selectedByQuestion = new Map(responses.map((r) => [r.questionId, r.selectedOptionIndex]));
-
-  let score = 0;
-  let maxScore = 0;
-  for (const q of questions) {
-    maxScore += q.marks;
-    if (selectedByQuestion.get(q.id) === q.correctOptionIndex) {
-      score += q.marks;
-    }
-  }
-  return { score, maxScore, responseCount: responses.length };
 }
 
 /**
@@ -164,7 +156,11 @@ export async function startCandidateAttempt(candidateId: string, examId: string)
     throw new AppError(403, 'EXAM_NOT_STARTED', 'Examination has not reached its authorized start time');
   }
 
-  if (now >= examEndTime) {
+  if (attempt?.status === AttemptStatus.LOCKED) {
+    throw new AppError(409, 'ATTEMPT_LOCKED', LOCKED_MESSAGE);
+  }
+
+  if (now >= (attempt?.expiresAt ?? examEndTime)) {
     throw new AppError(403, 'EXAM_EXPIRED', 'Examination window has expired');
   }
 
@@ -269,7 +265,16 @@ export async function getAuthorizedQuestionsForCandidate(candidateId: string, ex
     throw new AppError(403, 'EXAM_NOT_STARTED', 'Questions are not available before the authorized start time');
   }
 
-  if (now >= examEndTime) {
+  const attempt = await prisma.attempt.findUnique({
+    where: { examinationId_candidateId: { examinationId: exam.id, candidateId } }
+  });
+
+  if (attempt?.status === AttemptStatus.LOCKED) {
+    throw new AppError(409, 'ATTEMPT_LOCKED', LOCKED_MESSAGE);
+  }
+
+  const deadline = attempt?.status === AttemptStatus.IN_PROGRESS ? attempt.expiresAt : examEndTime;
+  if (now >= deadline) {
     await recordAuditEvent({
       eventType: 'UNAUTHORIZED_QUESTION_ACCESS',
       actorId: candidateId,
@@ -278,15 +283,6 @@ export async function getAuthorizedQuestionsForCandidate(candidateId: string, ex
     });
     throw new AppError(403, 'EXAM_EXPIRED', 'Examination window has expired');
   }
-
-  const attempt = await prisma.attempt.findUnique({
-    where: {
-      examinationId_candidateId: {
-        examinationId: exam.id,
-        candidateId
-      }
-    }
-  });
 
   if (!attempt) {
     throw new AppError(403, 'ATTEMPT_NOT_STARTED', 'Examination attempt must be started before fetching questions');
@@ -325,6 +321,7 @@ export async function getAuthorizedQuestionsForCandidate(candidateId: string, ex
     serverTime: now.toISOString(),
     expiresAt: attempt.expiresAt.toISOString(),
     remainingSeconds: Math.max(0, Math.floor((attempt.expiresAt.getTime() - now.getTime()) / 1000)),
+    leaving: await getLeaveState(attempt.id),
     questions: questions.map((q) => {
       const saved = responseMap.get(q.id);
       return {
@@ -356,6 +353,9 @@ export async function saveCandidateResponse(params: {
   }
 
   const now = new Date();
+  if (attempt.status === AttemptStatus.LOCKED) {
+    throw new AppError(409, 'ATTEMPT_LOCKED', LOCKED_MESSAGE);
+  }
   if (attempt.status !== AttemptStatus.IN_PROGRESS) {
     throw new AppError(409, 'ATTEMPT_CLOSED', 'Cannot save answers after the attempt is closed');
   }
@@ -430,7 +430,8 @@ export async function submitCandidateAttempt(attemptId: string, candidateId: str
     }
 
     const now = new Date();
-    if (now >= attempt.expiresAt) {
+    // The clock is stopped while an exam is locked, so a candidate may still choose to hand it in.
+    if (attempt.status !== AttemptStatus.LOCKED && now >= attempt.expiresAt) {
       throw new AppError(403, 'EXAM_EXPIRED', 'Examination deadline has passed');
     }
 
@@ -439,7 +440,7 @@ export async function submitCandidateAttempt(attemptId: string, candidateId: str
     const updated = await tx.attempt.updateMany({
       where: {
         id: attempt.id,
-        status: AttemptStatus.IN_PROGRESS
+        status: attempt.status
       },
       data: {
         status: AttemptStatus.SUBMITTED,

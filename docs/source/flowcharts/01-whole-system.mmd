@@ -1,0 +1,17 @@
+flowchart TD
+A["Examiner creates an exam, adds questions<br/>and students, and publishes it"]:::examiner --> C["Student sees the exam and a countdown.<br/>The questions stay on the server"]:::student
+C --> E["Start time: student presses Start,<br/>and the server sends the questions"]:::server
+E --> F["Student answers.<br/>Each answer is saved at once"]:::student
+F --> G{"Left 3 times?"}:::ask
+G -- No --> H["Student hands in,<br/>or time runs out"]:::student
+G -- Yes --> I["Exam locks.<br/>Student appeals"]:::stop
+I --> J["An examiner decides"]:::examiner
+J -- Unlocked --> F
+J -- Appeal not accepted --> K
+H --> K["Server marks the saved answers"]:::server
+K --> L["Examiner sees the result"]:::examiner
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

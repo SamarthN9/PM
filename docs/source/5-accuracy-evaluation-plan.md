@@ -15,7 +15,7 @@ False negative rate = FN / (FN + TP)     must be below 5%
 ```
 
 - The unit is one exam attempt, not one event.
-- A false positive is counted when the **flag** is raised, even if a reviewer later clears it. Counting only confirmed flags would hide the burden on honest candidates.
+- A false positive is counted when the **flag** is raised, even if a reviewer later clears it. Counting only confirmed flags would hide the burden on honest candidates. That burden is real: a flag for leaving the page also locks the exam until a person decides.
 - The share of flags confirmed wrongly after human review is reported as well, as a separate figure.
 
 ## 2. Stage 1: rule check on synthetic data (done)
@@ -71,6 +71,8 @@ A trial must be large enough for its result to mean something. Even zero flags a
 
 ### Decision
 
+![Figure 1. Deciding whether to go live](../flowcharts/10-accuracy-decision.png)
+
 | Result | Action |
 | --- | --- |
 | Both limits met | Go live and continue to stage 3 |
@@ -85,6 +87,7 @@ Real exams have no certain labels, so the rates can only be estimated. Each mont
 
 - the share of attempts flagged
 - the share of flags cleared by a reviewer, and the share of appeals accepted
+- how many exams were locked, and how long candidates waited for a decision
 - a second, independent review of a random sample of unflagged attempts
 
 If the share of flagged attempts passes 2%, pause the rule and investigate. Most candidates are honest, so a rate above 2% is an early sign of false positives.

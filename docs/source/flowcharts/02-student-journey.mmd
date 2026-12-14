@@ -1,0 +1,23 @@
+flowchart TD
+B["Sign in and open My exams"]:::student --> C{"Status?"}:::ask
+C -- Upcoming --> D["Read the instructions<br/>and wait for the countdown"]:::student
+D --> E
+C -- Open now --> E["Press Start exam"]:::student
+C -- In progress --> F
+C -- Locked --> L["Locked page: send an appeal,<br/>or hand in the saved answers"]:::stop
+C -- Closed --> X["The exam cannot be opened"]:::stop
+E --> F["Answer questions in any order"]:::student
+F --> G{"Saved?"}:::ask
+G -- No --> H["Error shown.<br/>Press Save again"]:::stop
+H --> G
+G -- Yes --> I{"Finished?"}:::ask
+I -- Not yet --> F
+I -- Yes --> J["Press Finish exam<br/>and confirm"]:::student
+I -- Time ran out --> K["Server hands in<br/>the saved answers"]:::server
+J --> M["Your exam is handed in"]:::student
+K --> M
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

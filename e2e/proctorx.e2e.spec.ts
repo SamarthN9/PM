@@ -389,13 +389,19 @@ test.describe('ProctorX in a real browser', () => {
       prisma.integrityEvent.count({ where: { eventType: { in: ['FOCUS_LOSS', 'TAB_SWITCH'] } } });
     expect(await awayEvents()).toBe(0); // the refresh above is not an absence
     await leaveAndReturn();
+    await expect(page.getByRole('heading', { name: 'Warning 1 of 3' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to my exam' }).click();
     await page.goto('/candidate'); // leaving the exam page and reopening it is one absence
     await page.getByRole('link', { name: 'Continue exam' }).click();
-    await expect(page.getByText(/You left the exam page/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Last warning' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to my exam' }).click();
     await expect.poll(awayEvents).toBe(2);
     expect(await prisma.integrityFlag.count()).toBe(0);
     await leaveAndReturn();
     await expect.poll(() => prisma.integrityFlag.count()).toBe(1);
+    await expect(page.getByRole('heading', { name: 'Your exam is locked' })).toBeVisible();
+    await page.reload(); // refreshing does not get around the lock
+    await expect(page.getByRole('heading', { name: 'Your exam is locked' })).toBeVisible();
 
     // Verify duplicate clientEventId retry does not inflate event count
     const attemptPath = page.url();
@@ -409,19 +415,41 @@ test.describe('ProctorX in a real browser', () => {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventType: 'FOCUS_LOSS', clientEventId: 'e2e-fixed-key-1' })
+        body: JSON.stringify({ eventType: 'FOCUS_REGAIN', clientEventId: 'e2e-fixed-key-1' })
       });
       const r2 = await fetch(`/api/candidate/attempts/${id}/integrity-events`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventType: 'FOCUS_LOSS', clientEventId: 'e2e-fixed-key-1' })
+        body: JSON.stringify({ eventType: 'FOCUS_REGAIN', clientEventId: 'e2e-fixed-key-1' })
       });
       return { s1: r1.status, d1: await r1.json(), s2: r2.status, d2: await r2.json() };
     }, attemptId);
     expect(dedupResult.d1.deduplicated).toBe(false);
     expect(dedupResult.d2.deduplicated).toBe(true);
     expect(attemptPath).toContain('/candidate/exams/');
+
+    // The student appeals on the locked screen, the examiner accepts, and the exam opens again by itself
+    await page.getByLabel('Tell us what happened').fill('My OS battery alert caused brief focus shifts.');
+    await page.getByRole('button', { name: 'Send my appeal' }).click();
+    await expect(page.getByText('You sent an appeal')).toBeVisible();
+    const examinerContext = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
+    const examiner = await examinerContext.newPage();
+    await signIn(examiner, ADMIN_CREDS.email, ADMIN_CREDS.password);
+    await expect(examiner.getByText('1 student is locked out of an exam.')).toBeVisible();
+    await examiner.getByRole('link', { name: 'Reviews', exact: true }).click();
+    await examiner.getByRole('link', { name: 'Synthetic Candidate One' }).click();
+    await examiner.getByLabel('An exam rule was broken').check(); // the exam stays locked, and the appeal stays open
+    await examiner.getByLabel('Why?').fill('Three absences.');
+    await examiner.getByRole('button', { name: 'Save decision' }).click();
+    await expect(examiner.getByText(/Decision saved/)).toBeVisible();
+    await expect(examiner.getByText('Exam locked', { exact: true })).toBeVisible();
+    await examiner.getByLabel('Accept the appeal', { exact: true }).check();
+    await examiner.getByLabel('What should we tell the candidate?').fill('Explanation accepted after timeline review.');
+    await examiner.getByRole('button', { name: 'Send final answer' }).click();
+    await expect(examiner.getByText(/This answer is final/)).toBeVisible();
+    await examinerContext.close();
+    await expect(page.getByText('Your exam is unlocked.')).toBeVisible();
 
     // Submit via native dialog
     await page.getByRole('button', { name: 'Finish exam' }).click();
@@ -443,18 +471,15 @@ test.describe('ProctorX in a real browser', () => {
     }, attemptId);
     expect(dupSubmitStatus).toBe(409);
 
-    // Candidate sees the review request and appeals
+    // Candidate sees the review and the answer to the appeal
     await page.getByRole('link', { name: 'Reviews and appeals' }).first().click();
     await expect(page.getByText(/Left the exam window several times/)).toBeVisible();
-    await page.getByLabel('Tell us what happened').fill('My OS battery alert caused brief focus shifts.');
-    await page.getByRole('button', { name: 'Send my appeal' }).click();
-    await expect(page.getByText('You sent an appeal')).toBeVisible();
+    await expect(page.getByText(/Explanation accepted/)).toBeVisible();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
     // 3. Admin sees marks, reviews the flag, answers the appeal, and checks the audit trail
     await signIn(page, ADMIN_CREDS.email, ADMIN_CREDS.password);
-    await expect(page.getByText('1 review needs a decision')).toBeVisible();
-    await expect(page.getByText('1 appeal needs an answer')).toBeVisible();
+    await expect(page.getByText('1 review needs a decision')).toBeHidden();
     await page.getByRole('link', { name: 'Exams', exact: true }).click();
     await page.getByRole('link', { name: 'E2E Live Security Assessment' }).click();
     await expect(page.getByText('10 of 10')).toBeVisible();
@@ -463,14 +488,13 @@ test.describe('ProctorX in a real browser', () => {
     await expect(page.getByText('Finished the exam')).toBeVisible();
 
     await page.getByRole('link', { name: 'Reviews', exact: true }).click();
+    await page.getByRole('link', { name: 'All (1)' }).click();
     await page.getByRole('link', { name: 'Synthetic Candidate One' }).click();
+    await page.getByRole('button', { name: 'Change this decision' }).click();
     await page.getByLabel('No problem found').check();
     await page.getByLabel('Why?').fill('Battery warning explanation verified.');
     await page.getByRole('button', { name: 'Save decision' }).click();
     await expect(page.getByText(/original record has not been changed/)).toBeVisible();
-    await page.getByLabel('Accept the appeal', { exact: true }).check();
-    await page.getByLabel('What should we tell the candidate?').fill('Explanation accepted after timeline review.');
-    await page.getByRole('button', { name: 'Send final answer' }).click();
     await expect(page.getByText(/This answer is final/)).toBeVisible();
 
     await page.getByRole('link', { name: 'Audit trail' }).click();

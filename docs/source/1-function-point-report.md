@@ -78,7 +78,7 @@ The methods differ by more than two to one. COCOMO takes a size in KLOC, which a
 3. **They follow scope.** Add an appeal form and the EI count rises by one, which is four more unadjusted points. Nobody can say honestly how many lines that is.
 4. **LOC rewards the wrong thing.** One Prisma query can replace dozens of lines of SQL. Measured in lines, better engineering looks like less work.
 
-LOC becomes useful **after** code exists, for checking the conversion factor and for defect density. Our working prototype has about 7,600 non-blank lines (application, styles and schema) and about 2,400 lines of tests. It does not implement every function in the case study's counts, such as the four external interfaces, so this is not evidence for or against the 18.20 KLOC estimate.
+LOC becomes useful **after** code exists, for checking the conversion factor and for defect density. Our working prototype has about 8,600 non-blank lines (application, styles and schema) and about 2,900 lines of tests. It does not implement every function in the case study's counts, such as the four external interfaces, so this is not evidence for or against the 18.20 KLOC estimate.
 
 ## 6. Is 12% of effort enough for security testing?
 

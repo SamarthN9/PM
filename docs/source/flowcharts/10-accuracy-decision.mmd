@@ -1,0 +1,13 @@
+flowchart TD
+A["Freeze the rules"]:::server --> B["Run the labelled trial:<br/>1,000 honest and 400 cheating attempts"]:::examiner
+B --> C{"False positives below 2%?<br/>At most 12 of 1,000"}:::ask
+C -- No --> D["Do not go live.<br/>Raise the threshold or remove the rule"]:::stop
+D --> A
+C -- Yes --> E{"False negatives below 5%?<br/>At most 12 of 400"}:::ask
+E -- No --> F["Do not claim the 5% limit.<br/>The certification body decides in writing"]:::stop
+E -- Yes --> G["Go live, and watch<br/>the rates every month"]:::server
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

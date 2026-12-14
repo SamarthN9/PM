@@ -1,60 +1,26 @@
 # Design Pack
 
-ProctorX, Case Study 10. Sequence diagram, deployment diagram, and data protection design. Requirements are in the [SRS](./2-srs.md).
+ProctorX, Case Study 10. Sequence diagram, deployment diagram, data protection design and rules. Requirements are in the [SRS](./2-srs.md).
 
 ## 1. Just-in-time question delivery
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Candidate
-    participant Browser as "React SPA (Browser)"
-    participant API as "Express Backend"
-    participant DB as "PostgreSQL 17"
+![Figure 1. Sequence: an early request is refused, and the paper is sent only after the start](../flowcharts/11-question-delivery-sequence.png)
 
-    Note over Candidate,DB: Phase A — 15 Minutes Before Start Time (Historic Attack Prevented)
-    Candidate->>Browser: Opens exam page before startTime
-    Browser->>API: GET /api/candidate/exams/:examId (httpOnly cookie)
-    API->>DB: Verify Session, Role=CANDIDATE, Assignment, Published
-    DB-->>API: Exam metadata & instructions (no questions)
-    API-->>Browser: 200 OK {status: "UPCOMING", instructions} (Cache-Control: no-store)
-    Candidate->>API: Direct bypass GET /api/candidate/exams/:examId/questions
-    API->>API: Check serverNow < exam.startTime
-    API->>DB: Append UNAUTHORIZED_QUESTION_ACCESS AuditRecord
-    API-->>Candidate: 403 EXAM_NOT_STARTED (zero question text or options)
+The same rules as a flowchart:
 
-    Note over Candidate,DB: Phase B — Authorized Start & JIT Delivery
-    Candidate->>Browser: Clicks Start Examination at serverNow >= startTime
-    Browser->>API: POST /api/candidate/exams/:examId/start
-    API->>DB: Verify startTime <= serverNow < endTime, create Attempt(IN_PROGRESS) + AuditRecord
-    DB-->>API: Attempt {id, expiresAt}
-    API-->>Browser: 201 Created {attempt}
-    Browser->>API: GET /api/candidate/exams/:examId/questions
-    API->>DB: Verify IN_PROGRESS Attempt & window, fetch Questions (strip correctOptionIndex)
-    DB-->>API: Questions without correctOptionIndex
-    API-->>Browser: 200 OK {questions, remainingSeconds} (Cache-Control: no-store)
-```
+![Figure 2. Every check a request for questions must pass](../flowcharts/04-question-delivery.png)
 
 ### Why this proves no paper is client-side before the start
 
 1. **There is one door.** Question text leaves the server only through `GET /api/candidate/exams/:examId/questions`. Candidate metadata responses are built field by field and contain no questions.
-2. **The door checks the server's clock.** In steps 6 to 9 the request arrives early and is refused *before* the questions are read from the database. There is nothing to leak or cache.
+2. **The door checks the server's clock.** In steps 6 to 9 of Figure 1, the request arrives early and is refused *before* the questions are read from the database. There is nothing to leak or cache.
 3. **Time alone is not enough.** After the start time, the candidate must also be assigned, must press Start, and must have an attempt in progress.
 4. **Nothing is left behind.** The response is `no-store`, the interface writes nothing to browser storage, and correct answers are never sent to candidates.
 5. **It is tested, not assumed.** SEC-01 and SEC-02 in the [security test plan](./4-security-test-plan.md) repeat the original attack in a real browser.
 
 ## 2. Deployment diagram
 
-```mermaid
-flowchart LR
-    Browser["Candidate / Admin Browser"] -->|"HTTPS (TLS 1.2+)"| RenderEdge["Render Edge Proxy (Terminates TLS, sets X-Forwarded-Proto)"]
-    RenderEdge -->|"HTTP/1.1 internal"| NodeSvc["ProctorX Node.js + Express Service (dist/src/server.js)"]
-    subgraph WebService["Single Render Web Service (proctorx)"]
-        NodeSvc --> StaticSPA["Static React SPA (frontend/dist/assets immutable + index.html no-store)"]
-        NodeSvc --> RestAPI["REST API (/api/*, Zod, Auth, JIT Delivery, Audit Chain)"]
-    end
-    RestAPI -->|"TLS / Internal Private Network + Prisma ORM"| PgDB[("Render Managed PostgreSQL 17 (proctorx-db)")]
-```
+![Figure 3. Deployment](../flowcharts/12-deployment.png)
 
 ## 3. Data protection and recovery
 
@@ -75,6 +41,7 @@ flowchart LR
 | `src/routes` | REST endpoints, input validation and role checks |
 | `src/services/exam.service.ts` | Server-time rules, question delivery, saving, marking |
 | `src/services/integrity.service.ts` | Deterministic flagging rules |
+| `src/services/lock.service.ts` | Locking an exam, unlocking it and returning the lost time |
 | `src/services/audit.service.ts` | Hash-linked audit records and verification |
 | `prisma` | Data model, migrations, development seed, first-admin setup |
 | `frontend/src/pages` | Candidate and administrator pages |
@@ -93,12 +60,12 @@ Stack: TypeScript, Express, PostgreSQL 17 with Prisma, React with Vite, Three.js
 
 ### 5.2 Server-Controlled Scheduling & Just-in-Time Delivery (FR-02, FR-04, SR-01, SR-03)
 - Fixed window: `[startTime, startTime + durationMinutes]`.
-- Candidate exam list/metadata endpoints return status (`UPCOMING`, `AVAILABLE_TO_START`, `IN_PROGRESS`, `SUBMITTED`, `EXPIRED`) and basic metadata/instructions only—never questions or options.
+- Candidate exam list/metadata endpoints return status (`UPCOMING`, `AVAILABLE_TO_START`, `IN_PROGRESS`, `LOCKED`, `SUBMITTED`, `EXPIRED`) and basic metadata/instructions only—never questions or options.
 - `GET /api/candidate/exams/:examId/questions` enforces:
   1. Authenticated `CANDIDATE` role
   2. Assignment exists and `examination.isPublished === true`
-  3. `serverNow >= startTime` and `serverNow < startTime + durationMinutes`
-  4. Active `IN_PROGRESS` `Attempt` exists
+  3. `serverNow >= startTime`, and `serverNow` is before the attempt's own deadline (`expiresAt`). That is the end of the exam, unless time was returned after a lock
+  4. Active `IN_PROGRESS` `Attempt` exists (a `LOCKED` attempt is refused with `409 ATTEMPT_LOCKED`)
   5. Response includes `Cache-Control: no-store, no-cache, must-revalidate, private`
   6. `correctOptionIndex` is stripped from all candidate payloads.
 - If the deadline passes while an attempt is open, the server closes it at the deadline and marks the answers already saved (`ATTEMPT_AUTO_SUBMITTED`). This happens once, the next time the candidate or an administrator loads the exam.
@@ -113,9 +80,29 @@ Stack: TypeScript, Express, PostgreSQL 17 with Prisma, React with Vite, Three.js
 - Each `(attemptId, ruleCode)` produces at most one `IntegrityFlag` so original flag evidence and review state are preserved.
 - One absence is one event. A tab switch makes the browser fire both `blur` and `visibilitychange`; the client reports it once. A page refresh is not reported. Closing the exam and reopening it is reported once.
 - If a candidate sitting one exam requests a paper they may not see, the **server** records `UNAUTHORIZED_RESOURCE_ACCESS` on the attempt in progress.
-- Flags never automatically disqualify an attempt or alter scores. Resolved appeals (`RESOLVED`) are immutable.
+- Flags never alter scores, and never fail or disqualify an attempt. Resolved appeals (`RESOLVED`) are immutable.
 
-### 5.4 Tamper-Evident Audit Chain (SR-04)
+### 5.4 Warnings and the exam lock (FR-11)
+
+![Figure 4. From the first warning to the decision](../flowcharts/05-warnings-and-lock.png)
+
+![Figure 5. States of an attempt](../flowcharts/07-attempt-states.png)
+
+- The server counts. Each recorded absence returns `{ count, limit, reviewRequested }`, and the page shows that answer as a warning.
+- The flag and the lock are written in one database transaction, so one can never exist without the other.
+- While an attempt is `LOCKED`, the server refuses questions, saving and starting with `409 ATTEMPT_LOCKED`. Refreshing, a second tab or calling the API directly changes nothing.
+- The clock stops at `lockedAt`. Unlocking moves `expiresAt` later by the length of the lock, so the candidate gets back exactly the time lost, even if the exam itself has ended.
+- A locked attempt is never handed in by the deadline job. It waits for a person, or for the candidate to hand it in.
+- Only `REPEATED_FOCUS_OR_TAB_SWITCH` locks. Each attempt can have that flag once, so it can be locked only once. Later absences are recorded but do not lock it again.
+
+| Decision | Effect on a locked attempt |
+| --- | --- |
+| Review: no problem found, or not enough evidence | Unlocks, time returned |
+| Review: an exam rule was broken | Stays locked; the candidate can still appeal |
+| Appeal accepted | Unlocks, time returned |
+| Appeal not accepted | Saved answers are handed in and marked |
+
+### 5.5 Tamper-Evident Audit Chain (SR-04)
 - `AuditRecord` rows are appended inside a PostgreSQL transaction using `pg_advisory_xact_lock` to preserve a strict linear `sequence`.
 - `previousHash` equals the prior record's `currentHash` (or `"GENESIS"` for `sequence = 1`).
 - `currentHash` = SHA-256 hex digest of canonicalized JSON (recursively sorted keys):

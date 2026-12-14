@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { adminApi } from '../../api/proctorx';
 import { Field, Loading, Notice, PageHead, StatusTag } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
-import { flagTitle, formatDateTime } from '../../lib/format';
+import { flagTitle, formatDateTime, needsDecision } from '../../lib/format';
 import { errorText, useLiveData } from '../../lib/hooks';
 import { EventTimeline } from './EventTimeline';
 
@@ -86,6 +86,7 @@ export function AdminReviewPage() {
   const { flag } = data;
   const { appeal } = flag;
   const reviewed = flag.reviewStatus !== 'PENDING';
+  const locked = flag.attempt.status === 'LOCKED';
 
   return (
     <div className="page">
@@ -94,7 +95,10 @@ export function AdminReviewPage() {
         intro={`${flagTitle(flag.ruleCode)} in ${flag.examination.title}`}
         back={back}
       >
-        <StatusTag status={flag.reviewStatus} />
+        <div className="tags">
+          {locked && <StatusTag status="LOCKED" />}
+          <StatusTag status={reviewed || !appeal?.decision ? flag.reviewStatus : appeal.decision} />
+        </div>
       </PageHead>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
@@ -108,46 +112,54 @@ export function AdminReviewPage() {
         </section>
 
         <div>
-          <section className="panel">
-            <h2>Your decision</h2>
-            {reviewed && !reviewAgain ? (
-              <>
-                <p>
-                  <StatusTag status={flag.reviewStatus} />
-                </p>
-                <p className="prewrap">{flag.reviewNotes}</p>
-                <p className="hint">
-                  {flag.reviewedBy?.name}
-                  {flag.reviewedAt && `, ${formatDateTime(flag.reviewedAt)}`}
-                </p>
-                <button type="button" className="link-button" onClick={() => setReviewAgain(true)}>
-                  Change this decision
-                </button>
-              </>
-            ) : (
-              <>
-                <p>
-                  The list shows what happened, not why. Not sure? Choose “Not enough evidence”.
-                </p>
-                <DecisionForm
-                  legend="What do you think happened?"
-                  choices={[
-                    ['NO_VIOLATION', 'No problem found'],
-                    ['INCONCLUSIVE', 'Not enough evidence'],
-                    ['CONFIRMED_VIOLATION', 'An exam rule was broken']
-                  ]}
-                  reasonLabel="Why?"
-                  submitLabel="Save decision"
-                  onSave={async (reviewStatus, reviewNotes) => {
-                    await adminApi.reviewFlag(flag.id, { reviewStatus, reviewNotes });
-                    setReviewAgain(false);
-                    setMessage({ tone: 'success', text: 'Decision saved. The original record has not been changed.' });
-                    await reload();
-                  }}
-                />
-              </>
-            )}
-          </section>
+          {(reviewed || needsDecision(flag)) && (
+            <section className="panel">
+              <h2>Your decision</h2>
+              {reviewed && !reviewAgain ? (
+                <>
+                  <p>
+                    <StatusTag status={flag.reviewStatus} />
+                  </p>
+                  <p className="prewrap">{flag.reviewNotes}</p>
+                  <p className="hint">
+                    {flag.reviewedBy?.name}
+                    {flag.reviewedAt && `, ${formatDateTime(flag.reviewedAt)}`}
+                  </p>
+                  <button type="button" className="link-button" onClick={() => setReviewAgain(true)}>
+                    Change this decision
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    The list shows what happened, not why. Not sure? Choose “Not enough evidence”.
+                  </p>
+                  {locked && (
+                    <Notice tone="warning">
+                      <strong>The student is locked out and waiting.</strong> “No problem found” or “Not enough evidence” unlocks
+                      the exam and returns the lost time.
+                    </Notice>
+                  )}
+                  <DecisionForm
+                    legend="What do you think happened?"
+                    choices={[
+                      ['NO_VIOLATION', 'No problem found'],
+                      ['INCONCLUSIVE', 'Not enough evidence'],
+                      ['CONFIRMED_VIOLATION', 'An exam rule was broken']
+                    ]}
+                    reasonLabel="Why?"
+                    submitLabel="Save decision"
+                    onSave={async (reviewStatus, reviewNotes) => {
+                      await adminApi.reviewFlag(flag.id, { reviewStatus, reviewNotes });
+                      setReviewAgain(false);
+                      setMessage({ tone: 'success', text: 'Decision saved. The original record has not been changed.' });
+                      await reload();
+                    }}
+                  />
+                </>
+              )}
+            </section>
+          )}
 
           {appeal && (
             <section className="panel">
@@ -189,6 +201,9 @@ export function AdminReviewPage() {
                     >
                       Tell the candidate I am reading it
                     </button>
+                  )}
+                  {locked && (
+                    <p>Accepting unlocks the exam and returns the lost time. Not accepting hands in the saved answers.</p>
                   )}
                   <DecisionForm
                     legend="Your answer"

@@ -1,0 +1,15 @@
+flowchart TD
+A["Something important happens:<br/>start, hand-in, lock, decision, refused request"]:::server --> B["Take the previous<br/>record's fingerprint"]:::server
+B --> C["Mix it with the new record<br/>using SHA-256"]:::server
+C --> D["Store the record<br/>and its new fingerprint"]:::server
+D -. next event .-> A
+D --> E["Examiner presses<br/>Check the whole trail"]:::examiner
+E --> F["Server works out every<br/>fingerprint again"]:::server
+F --> G{"All match?"}:::ask
+G -- Yes --> H["All records match"]:::server
+G -- No --> I["Shows the first record<br/>that was changed or removed"]:::stop
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c

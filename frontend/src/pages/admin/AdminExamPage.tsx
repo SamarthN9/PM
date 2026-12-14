@@ -255,7 +255,8 @@ export function AdminExamPage() {
               onSave={async (draft) => {
                 await adminApi.addQuestion(examId, draft);
                 setMessage({ tone: 'success', text: 'Question added.' });
-                await reload();
+                // Not awaited: the form clears once this returns, and must not wipe the next question being typed.
+                void reload();
               }}
             />
           </div>

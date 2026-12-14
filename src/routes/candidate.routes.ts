@@ -18,6 +18,7 @@ import {
   submitCandidateAttempt
 } from '../services/exam.service';
 import { recordAndEvaluateIntegrityEvent } from '../services/integrity.service';
+import { getLeaveState } from '../services/lock.service';
 
 const saveResponseSchema = z.object({
   questionId: z.string().uuid(),
@@ -80,6 +81,7 @@ candidateRouter.get('/exams', async (req, res) => {
       status: true,
       startedAt: true,
       expiresAt: true,
+      lockedAt: true,
       submittedAt: true
     }
   });
@@ -109,6 +111,7 @@ candidateRouter.get('/exams', async (req, res) => {
             status: attempt.status,
             startedAt: attempt.startedAt.toISOString(),
             expiresAt: attempt.expiresAt.toISOString(),
+            lockedAt: attempt.lockedAt?.toISOString() ?? null,
             submittedAt: attempt.submittedAt?.toISOString() ?? null
           }
         : null
@@ -153,6 +156,7 @@ candidateRouter.get('/exams/:examId', validateUuidParams('examId'), async (req, 
             status: attempt.status,
             startedAt: attempt.startedAt.toISOString(),
             expiresAt: attempt.expiresAt.toISOString(),
+            lockedAt: attempt.lockedAt?.toISOString() ?? null,
             submittedAt: attempt.submittedAt?.toISOString() ?? null
           }
         : null
@@ -227,7 +231,9 @@ candidateRouter.post(
     }
 
     const now = new Date();
-    if (attempt.status !== AttemptStatus.IN_PROGRESS || now >= attempt.expiresAt) {
+    // Coming back is still noted on an attempt that was locked when the candidate left.
+    const returning = attempt.status === AttemptStatus.LOCKED && eventType === IntegrityEventType.FOCUS_REGAIN;
+    if (!returning && (attempt.status !== AttemptStatus.IN_PROGRESS || now >= attempt.expiresAt)) {
       throw new AppError(409, 'ATTEMPT_CLOSED', 'Cannot record events for a closed or expired attempt');
     }
 
@@ -244,7 +250,8 @@ candidateRouter.post(
       recorded: true,
       deduplicated,
       eventId: event.id,
-      occurredAt: event.occurredAt.toISOString()
+      occurredAt: event.occurredAt.toISOString(),
+      leaving: await getLeaveState(attempt.id)
     });
   }
 );

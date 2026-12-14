@@ -18,7 +18,7 @@ const STEPS = [
   },
   {
     title: 'If something looks odd, a person looks at it',
-    body: 'One or two slips are ignored. After three, an examiner checks. You can always appeal.'
+    body: 'Leave the page and you get a warning. At three, the exam pauses and a person decides. You can always appeal.'
   },
   {
     title: 'Every step is written down, and cannot be quietly changed',
@@ -156,7 +156,7 @@ export function LandingPage() {
           <ul className="plain-list">
             <li>Use your camera or microphone</li>
             <li>Study your face, eyes or voice</li>
-            <li>Fail or remove anyone automatically</li>
+            <li>Fail anyone automatically</li>
           </ul>
         </div>
       </section>

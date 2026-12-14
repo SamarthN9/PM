@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { SampleExam } from '../../components/SampleExam';
 import { adminApi } from '../../api/proctorx';
 import { Loading, Notice, PageHead } from '../../components/ui';
-import { formatDateTime, formatDuration, formatTime } from '../../lib/format';
+import { formatDateTime, formatDuration, formatTime, needsDecision } from '../../lib/format';
 import { useLiveData, useServerNow } from '../../lib/hooks';
 
 async function loadOverview() {
@@ -12,7 +12,10 @@ async function loadOverview() {
     adminApi.listAppeals(),
     adminApi.listExams()
   ]);
-  return { metrics, waitingFlags: flags, openAppeals: appeals.filter((a) => a.status !== 'RESOLVED'), exams };
+  const lockedOut = new Set(
+    [...flags, ...appeals].filter((x) => x.attempt.status === 'LOCKED').map((x) => x.attempt.id)
+  ).size;
+  return { metrics, lockedOut, waitingFlags: flags.filter(needsDecision), openAppeals: appeals.filter((a) => a.status !== 'RESOLVED'), exams };
 }
 
 export function AdminOverviewPage() {
@@ -28,7 +31,7 @@ export function AdminOverviewPage() {
     );
   }
 
-  const { metrics, waitingFlags, openAppeals, exams } = data;
+  const { metrics, lockedOut, waitingFlags, openAppeals, exams } = data;
   const ends = (e: (typeof exams)[number]) => new Date(e.startTime).getTime() + e.durationMinutes * 60_000;
   const published = exams.filter((e) => e.isPublished);
   const running = published.filter((e) => new Date(e.startTime).getTime() <= now && ends(e) > now);
@@ -59,6 +62,14 @@ export function AdminOverviewPage() {
 
       <section className="todo">
         <h2>Waiting for you</h2>
+        {lockedOut > 0 && (
+          <Notice tone="warning">
+            <strong>
+              {lockedOut === 1 ? '1 student is locked out of an exam.' : `${lockedOut} students are locked out of exams.`}
+            </strong>{' '}
+            They cannot continue until you decide.
+          </Notice>
+        )}
         {waitingFlags.length + openAppeals.length === 0 ? (
           <p>Nothing right now.</p>
         ) : (

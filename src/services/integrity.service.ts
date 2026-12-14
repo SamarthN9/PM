@@ -1,13 +1,14 @@
 import { IntegrityEventType, Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma';
 import { appendAuditRecordInTx } from './audit.service';
+import { lockAttemptInTx } from './lock.service';
 
 export const DEFAULT_RULE_CONFIG = {
   id: 'default',
   combinedFocusTabThreshold: 3,
   unauthorizedAccessThreshold: 1,
   description:
-    'Deterministic Phase 1 rules: flag at >= 3 combined FOCUS_LOSS/TAB_SWITCH events or >= 1 UNAUTHORIZED_RESOURCE_ACCESS event. Human review required; never auto-disqualify.'
+    'Deterministic Phase 1 rules: flag at >= 3 combined FOCUS_LOSS/TAB_SWITCH events or >= 1 UNAUTHORIZED_RESOURCE_ACCESS event. Leaving the page that often also locks the attempt until a person decides. Never auto-disqualify.'
 };
 
 export const RULE_CODES = {
@@ -128,6 +129,7 @@ export async function recordAndEvaluateIntegrityEvent(params: {
               eventCount: flag.eventCount
             }
           });
+          await lockAttemptInTx(tx, params.attemptId, flag.id);
         }
       }
     }

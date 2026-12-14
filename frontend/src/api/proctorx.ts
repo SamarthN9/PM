@@ -20,7 +20,8 @@ import type {
   CandidateFlag,
   CandidateQuestionsPayload,
   FlagReviewStatus,
-  IntegrityEventType
+  IntegrityEventType,
+  LeaveState
 } from '../types/api';
 
 export const systemApi = {
@@ -102,7 +103,7 @@ export const candidateApi = {
     clientEventId: string,
     metadata: Record<string, unknown> = {}
   ) =>
-    apiRequest<{ recorded: boolean; deduplicated: boolean; eventId: string; occurredAt: string }>(
+    apiRequest<{ recorded: boolean; deduplicated: boolean; eventId: string; occurredAt: string; leaving: LeaveState }>(
       `/candidate/attempts/${attemptId}/integrity-events`,
       {
         method: 'POST',

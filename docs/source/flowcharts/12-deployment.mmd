@@ -1,0 +1,14 @@
+flowchart TD
+A["Student's or examiner's browser"]:::student -- "HTTPS (TLS 1.2+)" --> B["Render edge proxy<br/>Ends TLS and sets X-Forwarded-Proto"]:::examiner
+B -- "HTTP inside Render" --> C
+subgraph W["One Render web service: proctorx"]
+C["Node.js and Express<br/>dist/src/server.js"]:::server
+C --> D["React pages<br/>index.html is never cached,<br/>hashed assets are cached"]:::server
+C --> E["REST API under /api<br/>Sign-in, question delivery,<br/>integrity rules, audit trail"]:::server
+end
+E -- "Prisma over a private connection" --> F[("PostgreSQL 17<br/>proctorx-db")]:::ask
+classDef student fill:#ffd84a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef examiner fill:#a9d8ff,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef server fill:#a8ebc5,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef stop fill:#ff9d8a,stroke:#17211c,stroke-width:2px,color:#17211c
+classDef ask fill:#ffffff,stroke:#17211c,stroke-width:2px,color:#17211c
