@@ -202,18 +202,36 @@ export function AdminExamDetailPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header hero-panel">
         <div>
+          <span className="spatial-eyebrow">Examination Configuration</span>
           <h1>{exam.title}</h1>
-          <p className="subtitle">
-            Once published and started, questions and timing configuration are locked by the backend.
-          </p>
+          {exam.description && <p className="subtitle">{exam.description}</p>}
         </div>
         <div className="btn-row">
           <StatusBadge status={exam.isPublished ? 'PUBLISHED' : 'DRAFT'} />
           <Link to="/admin/exams" className="btn btn-secondary">
             Back to Examinations
           </Link>
+        </div>
+      </div>
+
+      <div className="grid-metrics">
+        <div className="metric-card metric-card-3d">
+          <p className="metric-label">Questions</p>
+          <p className="metric-value">{exam.questions.length}</p>
+        </div>
+        <div className="metric-card metric-card-3d">
+          <p className="metric-label">Assigned</p>
+          <p className="metric-value">{exam.assignments.length}</p>
+        </div>
+        <div className="metric-card metric-card-3d">
+          <p className="metric-label">Attempts</p>
+          <p className="metric-value">{attempts.length}</p>
+        </div>
+        <div className="metric-card metric-card-3d">
+          <p className="metric-label">Duration</p>
+          <p className="metric-value">{exam.durationMinutes} min</p>
         </div>
       </div>
 
@@ -395,9 +413,9 @@ export function AdminExamDetailPage() {
         <section className="card" aria-labelledby="assign-heading">
           <h2 id="assign-heading">Candidate Assignments ({exam.assignments.length})</h2>
           {exam.assignments.length > 0 && (
-            <ul>
+            <ul className="pill-list">
               {exam.assignments.map((a) => (
-                <li key={a.id}>
+                <li key={a.id} className="pill-tag">
                   {a.candidate.name} ({a.candidate.email})
                 </li>
               ))}
@@ -450,7 +468,7 @@ export function AdminExamDetailPage() {
           <p className="subtitle">No questions added yet.</p>
         ) : (
           exam.questions.map((q) => (
-            <div key={q.id} className="card">
+            <div key={q.id} className="item-panel">
               {editingQuestionId === q.id ? (
                 <form
                   className="form-stack"
@@ -554,12 +572,12 @@ export function AdminExamDetailPage() {
                 <>
                   <div className="page-header" style={{ marginBottom: '0.5rem' }}>
                     <strong>
-                      Q{q.orderIndex} ({q.marks} marks)
+                      Q{q.orderIndex} ({q.marks} {q.marks === 1 ? 'mark' : 'marks'})
                     </strong>
                     <div className="btn-row">
                       <button
                         type="button"
-                        className="btn btn-secondary"
+                        className="btn btn-secondary btn-sm"
                         onClick={() => {
                           setEditingQuestionId(q.id);
                           setEditPrompt(q.prompt);
@@ -572,17 +590,17 @@ export function AdminExamDetailPage() {
                       </button>
                       <button
                         type="button"
-                        className="btn btn-secondary"
+                        className="btn btn-secondary btn-sm"
                         onClick={() => handleDeleteQuestion(q.id)}
                       >
                         Delete
                       </button>
                     </div>
                   </div>
-                  <p>{q.prompt}</p>
-                  <ol>
+                  <p style={{ margin: '0 0 0.65rem', fontWeight: 600 }}>{q.prompt}</p>
+                  <ol style={{ margin: 0, paddingLeft: '1.25rem' }}>
                     {q.options.map((opt, idx) => (
-                      <li key={`${q.id}-${idx}`}>
+                      <li key={`${q.id}-${idx}`} style={{ marginBottom: '0.28rem' }}>
                         {opt}{' '}
                         {idx === q.correctOptionIndex && (
                           <span className="badge badge-success">Correct answer</span>
@@ -613,7 +631,7 @@ export function AdminExamDetailPage() {
                 <tr>
                   <th scope="col">Candidate</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Score (Admin Only)</th>
+                  <th scope="col">Score</th>
                   <th scope="col">Integrity</th>
                   <th scope="col">Inspect</th>
                 </tr>

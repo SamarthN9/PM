@@ -61,12 +61,12 @@ export function CandidateAppealsPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header hero-panel">
         <div>
+          <span className="spatial-eyebrow">Human Review &amp; Appeals</span>
           <h1>Integrity Flags &amp; Appeals</h1>
           <p className="subtitle">
-            An integrity flag indicates recorded browser events that require human administrator
-            review. A flag is not proof of misconduct and does not automatically disqualify you.
+            A flag requires human review and does not automatically disqualify you.
           </p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={loadData} disabled={loading}>
@@ -92,32 +92,35 @@ export function CandidateAppealsPage() {
       ) : (
         <>
           <section aria-labelledby="flags-heading" className="card">
-            <h2 id="flags-heading">Integrity Flags</h2>
+            <div className="card-header">
+              <h2 id="flags-heading" style={{ margin: 0 }}>
+                Integrity Flags
+              </h2>
+              <span className="mono">{flags.length} total</span>
+            </div>
             {flags.length === 0 ? (
               <p className="subtitle">No integrity flags are associated with your attempts.</p>
             ) : (
               flags.map((flag) => (
-                <div key={flag.id} className="card" style={{ marginBottom: '1rem' }}>
+                <div key={flag.id} className="item-panel">
                   <div className="page-header" style={{ marginBottom: '0.5rem' }}>
                     <div>
                       <strong>{flag.examination.title}</strong>
                       <div className="field-hint">
-                        Rule: {flag.ruleCode} &middot; Triggered:{' '}
+                        <span className="mono">{flag.ruleCode}</span> &middot;{' '}
                         {new Date(flag.triggeredAt).toLocaleString()}
                       </div>
                     </div>
                     <StatusBadge status={flag.reviewStatus} />
                   </div>
-                  <p>{flag.reason}</p>
+                  <p style={{ margin: '0 0 0.85rem' }}>{flag.reason}</p>
 
                   {flag.appeal ? (
                     <AlertBanner variant="info">
-                      <div>
-                        Appeal Status: <StatusBadge status={flag.appeal.status} />
+                      <div style={{ marginBottom: '0.35rem' }}>
+                        <strong>Appeal:</strong> <StatusBadge status={flag.appeal.status} />
                       </div>
-                      <p style={{ marginBottom: '0.25rem' }}>
-                        <strong>Your explanation:</strong> {flag.appeal.reason}
-                      </p>
+                      <p style={{ margin: '0 0 0.25rem' }}>{flag.appeal.reason}</p>
                       {flag.appeal.decision && (
                         <p style={{ margin: 0 }}>
                           <strong>Decision:</strong> <StatusBadge status={flag.appeal.decision} />{' '}

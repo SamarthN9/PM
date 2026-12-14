@@ -71,11 +71,14 @@ export function LoginPage() {
 
   return (
     <div className="auth-shell">
-      <div className="card">
-        <h1>ProctorX Sign In</h1>
-        <p className="subtitle">
-          Authorized candidate and administrator accounts only.
-        </p>
+      <div className="card auth-card-boxed">
+        <div className="auth-card-banner">
+          <span className="spatial-eyebrow">Authorized Access</span>
+          <h1>ProctorX Sign In</h1>
+          <p className="auth-banner-sub">Candidate and administrator portal.</p>
+        </div>
+
+        <div className="auth-card-body">
 
         {sessionNotice && (
           <AlertBanner variant="warning" role="alert">
@@ -161,6 +164,7 @@ export function LoginPage() {
             {submitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
+        </div>
       </div>
     </div>
   );

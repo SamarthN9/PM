@@ -3,12 +3,17 @@ import { Link } from 'react-router-dom';
 import { ApiClientError } from '../../api/client';
 import { candidateApi } from '../../api/proctorx';
 import { AlertBanner } from '../../components/AlertBanner';
-import { ClockIcon, ExamDocIcon, ShieldCheckIcon } from '../../components/Icons';
+import { ExamDocIcon } from '../../components/Icons';
 import { StatusBadge } from '../../components/StatusBadge';
 import type { CandidateExamSummary } from '../../types/api';
 
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString();
+  return new Date(iso).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
 }
 
 function actionLabel(status: CandidateExamSummary['status']): string {
@@ -28,7 +33,6 @@ function actionLabel(status: CandidateExamSummary['status']): string {
 
 export function CandidateDashboardPage() {
   const [exams, setExams] = useState<CandidateExamSummary[]>([]);
-  const [serverTime, setServerTime] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +42,6 @@ export function CandidateDashboardPage() {
     try {
       const res = await candidateApi.listExams();
       setExams(res.exams);
-      setServerTime(res.serverTime);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Failed to load assigned examinations.');
     } finally {
@@ -50,19 +53,18 @@ export function CandidateDashboardPage() {
     void loadExams();
   }, [loadExams]);
 
+  const activeCount = exams.filter(
+    (e) => e.status === 'AVAILABLE_TO_START' || e.status === 'IN_PROGRESS'
+  ).length;
+  const submittedCount = exams.filter((e) => e.status === 'SUBMITTED').length;
+
   return (
     <div>
-      <div className="page-header card-3d hero-panel">
+      <div className="page-header hero-panel">
         <div>
-          <span className="spatial-eyebrow">
-            <ShieldCheckIcon size={15} /> Just-in-Time Exam Workspace
-          </span>
+          <span className="spatial-eyebrow">Candidate Schedule</span>
           <h1>My Assigned Examinations</h1>
-          <p className="subtitle">
-            <ClockIcon size={15} className="inline-icon" />{' '}
-            Exam availability and deadlines are enforced strictly by server time.
-            {serverTime ? ` Last server sync: ${formatDateTime(serverTime)}.` : ''}
-          </p>
+          <p className="subtitle">Scheduled exam windows and session status.</p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={loadExams} disabled={loading}>
           {loading ? 'Refreshing...' : 'Refresh'}
@@ -75,18 +77,33 @@ export function CandidateDashboardPage() {
         </AlertBanner>
       )}
 
+      {exams.length > 0 && (
+        <div className="grid-metrics">
+          <div className="metric-card metric-card-3d">
+            <p className="metric-label">Assigned</p>
+            <p className="metric-value">{exams.length}</p>
+          </div>
+          <div className="metric-card metric-card-3d metric-card-warn">
+            <p className="metric-label">Ready / Active</p>
+            <p className="metric-value">{activeCount}</p>
+          </div>
+          <div className="metric-card metric-card-3d metric-card-ok">
+            <p className="metric-label">Submitted</p>
+            <p className="metric-value">{submittedCount}</p>
+          </div>
+        </div>
+      )}
+
       {loading && exams.length === 0 ? (
-        <div className="card card-3d" role="status">
+        <div className="card" role="status">
           Loading assigned examinations...
         </div>
       ) : exams.length === 0 ? (
-        <div className="card card-3d">
+        <div className="card">
           <h2>
             <ExamDocIcon size={18} className="inline-icon" /> No assigned examinations
           </h2>
-          <p className="subtitle">
-            You do not have any published examinations assigned right now.
-          </p>
+          <p className="subtitle">No published examinations are assigned right now.</p>
         </div>
       ) : (
         <div className="table-wrapper" tabIndex={0} role="region" aria-labelledby="candidate-exams-caption">
@@ -102,27 +119,36 @@ export function CandidateDashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {exams.map((exam) => (
-                <tr key={exam.id}>
-                  <th scope="row">
-                    <div>{exam.title}</div>
-                    <div className="field-hint">{exam.description}</div>
-                  </th>
-                  <td data-label="Window">
-                    <div>Starts: {formatDateTime(exam.startTime)}</div>
-                    <div className="field-hint">Ends: {formatDateTime(exam.endTime)}</div>
-                  </td>
-                  <td data-label="Duration">{exam.durationMinutes} min</td>
-                  <td data-label="Status">
-                    <StatusBadge status={exam.status} />
-                  </td>
-                  <td data-label="Action">
-                    <Link to={`/candidate/exams/${exam.id}`} className="btn btn-secondary">
-                      {actionLabel(exam.status)}
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {exams.map((exam) => {
+                const isPrimaryAction =
+                  exam.status === 'AVAILABLE_TO_START' || exam.status === 'IN_PROGRESS';
+                return (
+                  <tr key={exam.id}>
+                    <th scope="row">
+                      <div>{exam.title}</div>
+                      {exam.description && <div className="field-hint">{exam.description}</div>}
+                    </th>
+                    <td data-label="Window">
+                      <div>{formatDateTime(exam.startTime)}</div>
+                      <div className="field-hint">to {formatDateTime(exam.endTime)}</div>
+                    </td>
+                    <td data-label="Duration">
+                      <span className="mono">{exam.durationMinutes} min</span>
+                    </td>
+                    <td data-label="Status">
+                      <StatusBadge status={exam.status} />
+                    </td>
+                    <td data-label="Action">
+                      <Link
+                        to={`/candidate/exams/${exam.id}`}
+                        className={`btn ${isPrimaryAction ? '' : 'btn-secondary'}`}
+                      >
+                        {actionLabel(exam.status)}
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { AdminAttemptDetailPage } from './pages/admin/AdminAttemptDetailPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -13,7 +14,7 @@ import { CandidateDashboardPage } from './pages/candidate/CandidateDashboardPage
 import { CandidateExamPage } from './pages/candidate/CandidateExamPage';
 import type { Role } from './types/api';
 
-function HomeRedirect() {
+function HomeRoute() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
@@ -22,7 +23,7 @@ function HomeRedirect() {
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LandingPage />;
   return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/candidate'} replace />;
 }
 
@@ -69,7 +70,8 @@ export function AppRoutes() {
           )
         }
       />
-      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/" element={<HomeRoute />} />
+      <Route path="/overview" element={<LandingPage />} />
 
       {/* Candidate routes */}
       <Route
@@ -139,7 +141,7 @@ export function AppRoutes() {
         }
       />
 
-      <Route path="*" element={<HomeRedirect />} />
+      <Route path="*" element={<HomeRoute />} />
     </Routes>
   );
 }

@@ -53,8 +53,9 @@ export function AdminAttemptDetailPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header hero-panel">
         <div>
+          <span className="spatial-eyebrow">Attempt Inspection</span>
           <h1>Attempt Review: {attempt.candidate.name}</h1>
           <p className="subtitle">
             {attempt.examination.title} &middot; {attempt.candidate.email}
@@ -69,7 +70,7 @@ export function AdminAttemptDetailPage() {
       </div>
 
       <div className="grid-metrics">
-        <div className="metric-card">
+        <div className="metric-card metric-card-3d">
           <p className="metric-label">Admin Score</p>
           <p className="metric-value">
             {attempt.score !== null && attempt.maxScore !== null
@@ -77,18 +78,20 @@ export function AdminAttemptDetailPage() {
               : 'Not submitted'}
           </p>
         </div>
-        <div className="metric-card">
+        <div className="metric-card metric-card-3d">
           <p className="metric-label">Integrity Events</p>
           <p className="metric-value">{attempt.integrityEvents.length}</p>
         </div>
-        <div className="metric-card">
+        <div className="metric-card metric-card-3d metric-card-warn">
           <p className="metric-label">Integrity Flags</p>
           <p className="metric-value">{attempt.integrityFlags.length}</p>
         </div>
       </div>
 
       <section className="card">
-        <h2 id="events-timeline-heading">Integrity Event Timeline</h2>
+        <h2 id="events-timeline-heading" style={{ marginBottom: '0.85rem' }}>
+          Integrity Event Timeline
+        </h2>
         {attempt.integrityEvents.length === 0 ? (
           <p className="subtitle">No integrity events recorded for this attempt.</p>
         ) : (
@@ -101,19 +104,28 @@ export function AdminAttemptDetailPage() {
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Time (Server)</th>
+                  <th scope="col">Time</th>
                   <th scope="col">Event Type</th>
-                  <th scope="col">Metadata</th>
+                  <th scope="col">Details</th>
                 </tr>
               </thead>
               <tbody>
-                {attempt.integrityEvents.map((ev) => (
-                  <tr key={ev.id}>
-                    <th scope="row">{new Date(ev.occurredAt).toLocaleString()}</th>
-                    <td data-label="Event Type">{ev.eventType}</td>
-                    <td data-label="Metadata">{JSON.stringify(ev.metadata)}</td>
-                  </tr>
-                ))}
+                {attempt.integrityEvents.map((ev) => {
+                  const entries = Object.entries(ev.metadata ?? {});
+                  return (
+                    <tr key={ev.id}>
+                      <th scope="row">{new Date(ev.occurredAt).toLocaleString()}</th>
+                      <td data-label="Event Type" className="mono">
+                        {ev.eventType}
+                      </td>
+                      <td data-label="Details" className="mono">
+                        {entries.length === 0
+                          ? '—'
+                          : entries.map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -121,25 +133,44 @@ export function AdminAttemptDetailPage() {
       </section>
 
       <section className="card" aria-labelledby="responses-heading">
-        <h2 id="responses-heading">Recorded Responses</h2>
+        <h2 id="responses-heading" style={{ marginBottom: '0.85rem' }}>
+          Recorded Responses
+        </h2>
         {attempt.responses.length === 0 ? (
           <p className="subtitle">No answers saved.</p>
         ) : (
-          attempt.responses.map((resp) => (
-            <div key={resp.id} className="card">
-              <p>
-                <strong>
-                  Q{resp.question.orderIndex}: {resp.question.prompt}
-                </strong>
-              </p>
-              <p>
-                Candidate selected:{' '}
-                <strong>{resp.question.options[resp.selectedOptionIndex] ?? 'Unknown'}</strong>
-                {' | '}Correct answer:{' '}
-                <strong>{resp.question.options[resp.question.correctOptionIndex] ?? 'Unknown'}</strong>
-              </p>
-            </div>
-          ))
+          attempt.responses.map((resp) => {
+            const isCorrect = resp.selectedOptionIndex === resp.question.correctOptionIndex;
+            return (
+              <div
+                key={resp.id}
+                className={`item-panel ${isCorrect ? 'item-panel-highlight' : ''}`}
+              >
+                <div className="page-header" style={{ marginBottom: '0.5rem' }}>
+                  <strong>
+                    Q{resp.question.orderIndex}: {resp.question.prompt}
+                  </strong>
+                  <span className={`badge ${isCorrect ? 'badge-success' : 'badge-danger'}`}>
+                    {isCorrect ? 'Correct' : 'Incorrect'}
+                  </span>
+                </div>
+                <div className="spec-grid" style={{ margin: '0.5rem 0 0' }}>
+                  <div className="spec-cell">
+                    <span className="spec-label">Selected Option</span>
+                    <span className="spec-value">
+                      {resp.question.options[resp.selectedOptionIndex] ?? 'Unknown'}
+                    </span>
+                  </div>
+                  <div className="spec-cell">
+                    <span className="spec-label">Correct Answer</span>
+                    <span className="spec-value">
+                      {resp.question.options[resp.question.correctOptionIndex] ?? 'Unknown'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })
         )}
       </section>
     </div>

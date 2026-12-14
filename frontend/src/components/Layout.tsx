@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { ShieldCheckIcon } from './Icons';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -18,8 +19,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </a>
       <header className="app-header">
         <div className="app-header-inner">
-          <Link to={user?.role === 'ADMIN' ? '/admin' : '/candidate'} className="brand">
-            ProctorX
+          <Link
+            to={user ? (user.role === 'ADMIN' ? '/admin' : '/candidate') : '/'}
+            className="brand"
+          >
+            <span className="brand-badge">
+              <ShieldCheckIcon size={17} />
+            </span>
+            <span>ProctorX</span>
             {user && <span className="role-pill">{user.role}</span>}
           </Link>
 
@@ -67,12 +74,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </nav>
           )}
 
-          {user && (
+          {user ? (
             <div className="header-user">
               <span className="user-meta">{user.name}</span>
-              <button type="button" className="btn btn-secondary" onClick={handleLogout}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
                 Sign out
               </button>
+            </div>
+          ) : (
+            <div className="header-user">
+              <NavLink to="/" end className="nav-link" aria-current={undefined}>
+                Overview
+              </NavLink>
+              <Link to="/login" className="btn btn-cta-yellow btn-sm">
+                Sign in
+              </Link>
             </div>
           )}
         </div>

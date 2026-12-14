@@ -85,12 +85,11 @@ export function AdminExamsPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header hero-panel">
         <div>
+          <span className="spatial-eyebrow">Assessment Management</span>
           <h1>Examinations</h1>
-          <p className="subtitle">
-            Create examinations, configure single-choice MCQs, and assign candidates.
-          </p>
+          <p className="subtitle">Schedule examinations, manage MCQs, and assign candidates.</p>
         </div>
       </div>
 
@@ -121,7 +120,7 @@ export function AdminExamsPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor={startId}>Start time (local browser input, stored as UTC)</label>
+              <label htmlFor={startId}>Start time</label>
               <input
                 id={startId}
                 type="datetime-local"
@@ -158,7 +157,7 @@ export function AdminExamsPage() {
           </div>
 
           <div className="field">
-            <label htmlFor={instId}>Candidate instructions (visible before start time)</label>
+            <label htmlFor={instId}>Candidate instructions</label>
             <textarea
               id={instId}
               value={instructions}
@@ -185,7 +184,12 @@ export function AdminExamsPage() {
       </section>
 
       <section className="card">
-        <h2 id="exam-list-heading">Existing Examinations</h2>
+        <div className="card-header">
+          <h2 id="exam-list-heading" style={{ margin: 0 }}>
+            Existing Examinations
+          </h2>
+          <span className="mono">{exams.length} total</span>
+        </div>
         {loading ? (
           <p role="status">Loading examinations...</p>
         ) : exams.length === 0 ? (
@@ -195,12 +199,14 @@ export function AdminExamsPage() {
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Title</th>
+                  <th scope="col">Examination</th>
                   <th scope="col">Start Time</th>
                   <th scope="col">Duration</th>
                   <th scope="col">State</th>
-                  <th scope="col">Counts</th>
-                  <th scope="col">Manage</th>
+                  <th scope="col">Questions</th>
+                  <th scope="col">Assigned</th>
+                  <th scope="col">Attempts</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -208,19 +214,33 @@ export function AdminExamsPage() {
                   <tr key={exam.id}>
                     <th scope="row">
                       <div>{exam.title}</div>
-                      <div className="field-hint">{exam.description}</div>
+                      {exam.description && <div className="field-hint">{exam.description}</div>}
                     </th>
-                    <td data-label="Start Time">{new Date(exam.startTime).toLocaleString()}</td>
-                    <td data-label="Duration">{exam.durationMinutes} min</td>
+                    <td data-label="Start Time">
+                      {new Date(exam.startTime).toLocaleString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </td>
+                    <td data-label="Duration" className="mono">
+                      {exam.durationMinutes} min
+                    </td>
                     <td data-label="State">
                       <StatusBadge status={exam.isPublished ? 'PUBLISHED' : 'DRAFT'} />
                     </td>
-                    <td data-label="Counts">
-                      {exam._count.questions} Qs &middot; {exam._count.assignments} assigned &middot;{' '}
-                      {exam._count.attempts} attempts
+                    <td data-label="Questions" className="mono">
+                      {exam._count.questions}
                     </td>
-                    <td data-label="Manage">
-                      <Link to={`/admin/exams/${exam.id}`} className="btn btn-secondary">
+                    <td data-label="Assigned" className="mono">
+                      {exam._count.assignments}
+                    </td>
+                    <td data-label="Attempts" className="mono">
+                      {exam._count.attempts}
+                    </td>
+                    <td data-label="Action">
+                      <Link to={`/admin/exams/${exam.id}`} className="btn btn-secondary btn-sm">
                         Manage &amp; Attempts
                       </Link>
                     </td>

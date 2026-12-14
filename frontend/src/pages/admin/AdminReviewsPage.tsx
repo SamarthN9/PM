@@ -131,12 +131,13 @@ export function AdminReviewsPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header hero-panel">
         <div>
+          <span className="spatial-eyebrow">Human Review Queue</span>
           <h1>Integrity Review &amp; Appeals</h1>
           <p className="subtitle">
-            Integrity flags indicate browser-level events that require human review. Flags do not
-            prove misconduct and never automatically disqualify a candidate.
+            Flags require human review — flags do not prove misconduct and never automatically
+            disqualify a candidate.
           </p>
         </div>
       </div>
@@ -202,20 +203,21 @@ export function AdminReviewsPage() {
               <p className="subtitle">No integrity flags match the selected filter.</p>
             ) : (
               flags.map((flag) => (
-                <div key={flag.id} className="card">
+                <div key={flag.id} className="item-panel">
                   <div className="page-header" style={{ marginBottom: '0.35rem' }}>
                     <div>
                       <strong>{flag.candidate.name}</strong>
                       <div className="field-hint">
-                        {flag.examination.title} &middot; {flag.ruleCode}
+                        {flag.examination.title} &middot;{' '}
+                        <span className="mono">{flag.ruleCode}</span>
                       </div>
                     </div>
                     <StatusBadge status={flag.reviewStatus} />
                   </div>
-                  <p>{flag.reason}</p>
+                  <p style={{ margin: '0 0 0.75rem' }}>{flag.reason}</p>
                   <button
                     type="button"
-                    className="btn btn-secondary"
+                    className="btn btn-secondary btn-sm"
                     onClick={() => handleInspectFlag(flag.id)}
                   >
                     Inspect Evidence &amp; Review
@@ -231,28 +233,51 @@ export function AdminReviewsPage() {
               <p className="subtitle">Select a flag to inspect its chronological event timeline.</p>
             ) : (
               <>
-                <p>
-                  <strong>Candidate:</strong> {selectedFlag.candidate.name} ({selectedFlag.candidate.email})
-                </p>
-                <p>
-                  <strong>Attempt Score (Admin Only):</strong>{' '}
-                  {selectedFlag.attempt.score !== null && selectedFlag.attempt.maxScore !== null
-                    ? `${selectedFlag.attempt.score} / ${selectedFlag.attempt.maxScore}`
-                    : 'Not submitted'}
-                </p>
-                <p>
-                  <strong>Rule Triggered:</strong> {selectedFlag.ruleCode} ({selectedFlag.eventCount}{' '}
-                  matching events)
-                </p>
+                <div className="spec-grid">
+                  <div className="spec-cell">
+                    <span className="spec-label">Candidate</span>
+                    <span className="spec-value">
+                      {selectedFlag.candidate.name}
+                      <div className="field-hint">{selectedFlag.candidate.email}</div>
+                    </span>
+                  </div>
+                  <div className="spec-cell">
+                    <span className="spec-label">Score</span>
+                    <span className="spec-value">
+                      {selectedFlag.attempt.score !== null && selectedFlag.attempt.maxScore !== null
+                        ? `${selectedFlag.attempt.score} / ${selectedFlag.attempt.maxScore}`
+                        : 'Not submitted'}
+                    </span>
+                  </div>
+                  <div className="spec-cell">
+                    <span className="spec-label">Rule Triggered</span>
+                    <span className="spec-value mono">
+                      {selectedFlag.ruleCode} ({selectedFlag.eventCount})
+                    </span>
+                  </div>
+                </div>
 
                 <h3>Chronological Event Timeline</h3>
-                <ul>
-                  {selectedFlag.attempt.integrityEvents.map((ev) => (
-                    <li key={ev.id}>
-                      <strong>{ev.eventType}</strong> at {new Date(ev.occurredAt).toLocaleString()}
-                    </li>
-                  ))}
-                </ul>
+                <div className="table-wrapper" style={{ marginBottom: '1.1rem' }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Event</th>
+                        <th scope="col">Time</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedFlag.attempt.integrityEvents.map((ev) => (
+                        <tr key={ev.id}>
+                          <th scope="row" className="mono">
+                            {ev.eventType}
+                          </th>
+                          <td data-label="Time">{new Date(ev.occurredAt).toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
                 <form className="form-stack" onSubmit={handleSubmitFlagReview}>
                   <div className="field">
@@ -291,10 +316,12 @@ export function AdminReviewsPage() {
 
       {activeTab === 'appeals' && (
         <section className="card" aria-labelledby="appeals-admin-heading">
-          <h2 id="appeals-admin-heading">Candidate Appeals</h2>
-          <p className="field-hint">
-            Resolved appeals are immutable and preserve the original flag, evidence, and decision.
-          </p>
+          <div className="card-header">
+            <h2 id="appeals-admin-heading" style={{ margin: 0 }}>
+              Candidate Appeals
+            </h2>
+            <span className="mono">{appeals.length} total</span>
+          </div>
           {loading ? (
             <p role="status">Loading appeals...</p>
           ) : appeals.length === 0 ? (
@@ -306,26 +333,32 @@ export function AdminReviewsPage() {
                 reason: ''
               };
               return (
-                <div key={appeal.id} className="card">
+                <div key={appeal.id} className="item-panel">
                   <div className="page-header" style={{ marginBottom: '0.5rem' }}>
                     <div>
-                      <strong>{appeal.candidate.name}</strong> ({appeal.candidate.email})
+                      <strong>{appeal.candidate.name}</strong>{' '}
+                      <span className="field-hint">({appeal.candidate.email})</span>
                       <div className="field-hint">
                         {appeal.integrityFlag.examination.title} &middot;{' '}
-                        {appeal.integrityFlag.ruleCode}
+                        <span className="mono">{appeal.integrityFlag.ruleCode}</span>
                       </div>
                     </div>
                     <StatusBadge status={appeal.status} />
                   </div>
-                  <p>
-                    <strong>Candidate appeal:</strong> {appeal.reason}
-                  </p>
-                  <p>
-                    <strong>Attempt Score (Admin Only):</strong>{' '}
-                    {appeal.attempt.score !== null && appeal.attempt.maxScore !== null
-                      ? `${appeal.attempt.score} / ${appeal.attempt.maxScore}`
-                      : 'Not submitted'}
-                  </p>
+                  <div className="spec-grid" style={{ margin: '0.5rem 0 0.85rem' }}>
+                    <div className="spec-cell">
+                      <span className="spec-label">Candidate Appeal</span>
+                      <span className="spec-value">{appeal.reason}</span>
+                    </div>
+                    <div className="spec-cell">
+                      <span className="spec-label">Attempt Score</span>
+                      <span className="spec-value">
+                        {appeal.attempt.score !== null && appeal.attempt.maxScore !== null
+                          ? `${appeal.attempt.score} / ${appeal.attempt.maxScore}`
+                          : 'Not submitted'}
+                      </span>
+                    </div>
+                  </div>
 
                   {appeal.status === 'RESOLVED' ? (
                     <AlertBanner variant="info">

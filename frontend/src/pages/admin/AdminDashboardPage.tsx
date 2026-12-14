@@ -107,13 +107,13 @@ export function AdminDashboardPage() {
 
   return (
     <div>
-      <div className="page-header card-3d hero-panel">
+      <div className="page-header hero-panel">
         <div>
           <span className="spatial-eyebrow">
-            <ShieldCheckIcon size={15} /> Integrity Operations Center
+            <ShieldCheckIcon size={14} /> Admin Overview
           </span>
           <h1>Administration Dashboard</h1>
-          <p className="subtitle">Live examination, integrity, appeal, and audit metrics.</p>
+          <p className="subtitle">Examinations, candidate provisioning, and audit verification.</p>
         </div>
         <div className="btn-row">
           <Link to="/admin/exams" className="btn">
@@ -168,10 +168,11 @@ export function AdminDashboardPage() {
 
       <div className="split-grid">
         <section className="card">
-          <h2 id="create-candidate-heading">Create Candidate Account</h2>
-          <p className="field-hint">
-            Public self-registration is disabled. Only administrators can provision candidate accounts.
-          </p>
+          <div className="card-header">
+            <h2 id="create-candidate-heading" style={{ margin: 0 }}>
+              Create Candidate Account
+            </h2>
+          </div>
           {userErr && (
             <AlertBanner variant="error" role="alert">
               {userErr}
@@ -190,6 +191,7 @@ export function AdminDashboardPage() {
                 type="text"
                 required
                 minLength={2}
+                placeholder="Jane Doe"
                 value={candName}
                 onChange={(e) => setCandName(e.target.value)}
               />
@@ -202,6 +204,7 @@ export function AdminDashboardPage() {
                 required
                 autoCorrect="off"
                 autoCapitalize="none"
+                placeholder="candidate@institution.edu"
                 value={candEmail}
                 onChange={(e) => setCandEmail(e.target.value)}
               />
@@ -214,26 +217,25 @@ export function AdminDashboardPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
+                placeholder="Minimum 8 characters"
                 value={candPassword}
                 onChange={(e) => setCandPassword(e.target.value)}
               />
-              <span className="field-hint">Minimum 8 characters.</span>
             </div>
-            <button type="submit" className="btn" disabled={creatingUser}>
-              {creatingUser ? 'Creating...' : 'Create Candidate'}
-            </button>
+            <div>
+              <button type="submit" className="btn" disabled={creatingUser}>
+                {creatingUser ? 'Creating...' : 'Create Candidate'}
+              </button>
+            </div>
           </form>
         </section>
 
-        <section className="card card-3d">
-          <h2 id="audit-verify-heading">
-            <AuditChainIcon size={18} className="inline-icon" /> Tamper-Evident Audit Chain
-          </h2>
-          <p className="field-hint">
-            Verify cryptographic hash links across all stored audit records.
-          </p>
-          <div className="btn-row" style={{ marginBottom: '1rem' }}>
-            <button type="button" className="btn" onClick={handleVerifyAudit} disabled={verifying}>
+        <section className="card">
+          <div className="card-header">
+            <h2 id="audit-verify-heading" style={{ margin: 0 }}>
+              <AuditChainIcon size={18} className="inline-icon" /> Tamper-Evident Audit Chain
+            </h2>
+            <button type="button" className="btn btn-sm" onClick={handleVerifyAudit} disabled={verifying}>
               {verifying ? 'Verifying...' : 'Verify Audit Chain'}
             </button>
           </div>
@@ -255,21 +257,38 @@ export function AdminDashboardPage() {
           {auditRecords.length === 0 ? (
             <p className="subtitle">No audit records available.</p>
           ) : (
-            <div className="table-wrapper" tabIndex={0} role="region" aria-label="Recent audit events">
+            <div
+              className="table-wrapper"
+              style={{ maxHeight: '275px', overflowY: 'auto' }}
+              tabIndex={0}
+              role="region"
+              aria-label="Recent audit events"
+            >
               <table>
                 <thead>
                   <tr>
                     <th scope="col">Seq</th>
                     <th scope="col">Event</th>
-                    <th scope="col">Timestamp</th>
+                    <th scope="col">Time</th>
                   </tr>
                 </thead>
                 <tbody>
                   {auditRecords.map((rec) => (
                     <tr key={rec.id}>
-                      <th scope="row">#{rec.sequence}</th>
-                      <td data-label="Event">{rec.eventType}</td>
-                      <td data-label="Timestamp">{new Date(rec.timestamp).toLocaleString()}</td>
+                      <th scope="row" className="mono">
+                        #{rec.sequence}
+                      </th>
+                      <td data-label="Event" className="mono">
+                        {rec.eventType}
+                      </td>
+                      <td data-label="Time">
+                        {new Date(rec.timestamp).toLocaleString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -280,7 +299,9 @@ export function AdminDashboardPage() {
       </div>
 
       <section className="card">
-        <h2 id="users-heading">Registered Accounts ({users.length})</h2>
+        <h2 id="users-heading" style={{ marginBottom: '0.85rem' }}>
+          Registered Accounts ({users.length})
+        </h2>
         {users.length === 0 ? (
           <p className="subtitle">No accounts found.</p>
         ) : (
@@ -299,7 +320,11 @@ export function AdminDashboardPage() {
                   <tr key={u.id}>
                     <th scope="row">{u.name}</th>
                     <td data-label="Email">{u.email}</td>
-                    <td data-label="Role">{u.role}</td>
+                    <td data-label="Role">
+                      <span className={`badge ${u.role === 'ADMIN' ? 'badge-info' : 'badge-neutral'}`}>
+                        {u.role}
+                      </span>
+                    </td>
                     <td data-label="Created">{new Date(u.createdAt).toLocaleDateString()}</td>
                   </tr>
                 ))}

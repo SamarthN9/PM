@@ -262,24 +262,40 @@ export function CandidateExamPage() {
 
       {/* Pre-start / Upcoming state — NEVER fetches or shows questions */}
       {exam.status === 'UPCOMING' && (
-        <div className="card card-3d">
+        <div className="card">
           <h2>
             <LockIcon size={18} className="inline-icon" /> Examination Not Yet Started
           </h2>
-          <p>
-            Questions are withheld by the server until the authorized start time:{' '}
-            <strong>{new Date(exam.startTime).toLocaleString()}</strong>.
-          </p>
-          <p>Duration: {exam.durationMinutes} minutes (fixed window ends {new Date(exam.endTime).toLocaleString()}).</p>
+          <div className="spec-grid">
+            <div className="spec-cell">
+              <span className="spec-label">Starts</span>
+              <span className="spec-value">{new Date(exam.startTime).toLocaleString()}</span>
+            </div>
+            <div className="spec-cell">
+              <span className="spec-label">Ends</span>
+              <span className="spec-value">{new Date(exam.endTime).toLocaleString()}</span>
+            </div>
+            <div className="spec-cell">
+              <span className="spec-label">Duration</span>
+              <span className="spec-value">{exam.durationMinutes} minutes</span>
+            </div>
+          </div>
           {exam.instructions && (
-            <div>
+            <div className="item-panel">
               <h3>Instructions</h3>
-              <p>{exam.instructions}</p>
+              <p style={{ margin: 0 }}>{exam.instructions}</p>
             </div>
           )}
-          <button type="button" className="btn btn-secondary" onClick={() => void loadExamState()} disabled={loading}>
-            {loading ? 'Checking...' : 'Check Availability'}
-          </button>
+          <div className="btn-row" style={{ marginTop: '1rem' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void loadExamState()}
+              disabled={loading}
+            >
+              {loading ? 'Checking...' : 'Check Availability'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -287,19 +303,25 @@ export function CandidateExamPage() {
       {exam.status === 'AVAILABLE_TO_START' && (
         <div className="card">
           <h2>Ready to Start</h2>
-          <p>
-            Window: {new Date(exam.startTime).toLocaleString()} &ndash;{' '}
-            {new Date(exam.endTime).toLocaleString()} ({exam.durationMinutes} minutes total).
-          </p>
+          <div className="spec-grid">
+            <div className="spec-cell">
+              <span className="spec-label">Window Closes</span>
+              <span className="spec-value">{new Date(exam.endTime).toLocaleString()}</span>
+            </div>
+            <div className="spec-cell">
+              <span className="spec-label">Duration</span>
+              <span className="spec-value">{exam.durationMinutes} minutes</span>
+            </div>
+          </div>
           {exam.instructions && (
-            <div>
+            <div className="item-panel">
               <h3>Instructions</h3>
-              <p>{exam.instructions}</p>
+              <p style={{ margin: 0 }}>{exam.instructions}</p>
             </div>
           )}
-          <p className="field-hint">
-            Note: Browser window focus changes and tab switches are recorded as browser-level events
-            for human review. Flags do not automatically disqualify an examination.
+          <p className="field-hint" style={{ margin: '0.85rem 0 1rem' }}>
+            Focus loss and tab switches are logged for human review and never automatically
+            disqualify an attempt.
           </p>
           <button type="button" className="btn" onClick={handleStartExam} disabled={starting}>
             {starting ? 'Starting Examination...' : 'Start Examination'}
@@ -312,14 +334,14 @@ export function CandidateExamPage() {
         <div className="card">
           <h2>Examination Submitted</h2>
           <p>
-            Your responses have been recorded on the server
+            Recorded
             {exam.attempt?.submittedAt
               ? ` on ${new Date(exam.attempt.submittedAt).toLocaleString()}`
               : ''}.
           </p>
-          <p className="subtitle">
-            Answer keys and scores are not displayed in the candidate portal. If any integrity flags
-            were raised during your session, you can review and appeal them under Integrity Flags &amp; Appeals.
+          <p className="subtitle" style={{ marginBottom: '1rem' }}>
+            Scores and answer keys are withheld from the candidate portal. Any integrity flags are
+            available under Integrity Flags &amp; Appeals.
           </p>
           <div className="btn-row">
             <Link to="/candidate/appeals" className="btn btn-secondary">
@@ -333,10 +355,8 @@ export function CandidateExamPage() {
       {exam.status === 'EXPIRED' && (
         <div className="card">
           <h2>Examination Window Closed</h2>
-          <p>
-            The fixed examination window ended at{' '}
-            <strong>{new Date(exam.endTime).toLocaleString()}</strong>. Questions and submissions are
-            no longer accepted by the server.
+          <p style={{ margin: 0 }}>
+            Window ended on <strong>{new Date(exam.endTime).toLocaleString()}</strong>.
           </p>
         </div>
       )}
