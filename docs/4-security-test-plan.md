@@ -51,6 +51,11 @@ These run on every push and pull request, in `.github/workflows/ci.yml`. A failu
 | Browser test of the original attack | The return of the historic breach (SEC-01) |
 | Production build | Code that works only in development |
 
+CodeQL is the exception: it lists findings in the repository's Security tab and does not fail the run. Its first scan raised four high-severity alerts, all still open:
+
+- **Missing rate limiting (three).** A real gap on sign-in, recorded as R-09 in the [risk register](./6-risk-register-and-ethics.md). It must be closed before go-live.
+- **No CSRF token (one).** Session cookies are `SameSite=Lax`, so browsers do not send them with cross-site `POST`, `PUT`, `PATCH` or `DELETE` requests. The penetration test should confirm this is enough.
+
 The dependency gate fails on any advisory in the interface, and on critical ones in the backend. At the time of writing, the backend audit reports four high-severity advisories that come from the Prisma command-line tool. The fix is a major Prisma upgrade, which is a separate piece of work.
 
 ## 5. Manual penetration testing
