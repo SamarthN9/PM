@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
+import { SampleExam } from '../../components/SampleExam';
 import { adminApi } from '../../api/proctorx';
 import { Loading, Notice, PageHead } from '../../components/ui';
-import { formatDateTime, formatTime } from '../../lib/format';
-import { useLiveData } from '../../lib/hooks';
+import { formatDateTime, formatDuration, formatTime } from '../../lib/format';
+import { useLiveData, useServerNow } from '../../lib/hooks';
 
 async function loadOverview() {
   const [{ metrics }, { flags }, { appeals }, { exams }] = await Promise.all([
@@ -11,11 +12,12 @@ async function loadOverview() {
     adminApi.listAppeals(),
     adminApi.listExams()
   ]);
-  return { metrics, waitingFlags: flags, openAppeals: appeals.filter((a) => a.status !== 'RESOLVED'), exams, at: Date.now() };
+  return { metrics, waitingFlags: flags, openAppeals: appeals.filter((a) => a.status !== 'RESOLVED'), exams };
 }
 
 export function AdminOverviewPage() {
-  const { data, error } = useLiveData(loadOverview, 10_000);
+  const { data, error, reload } = useLiveData(loadOverview, 5_000);
+  const now = useServerNow(undefined);
   if (!data) {
     return error ? (
       <div className="page">
@@ -26,12 +28,12 @@ export function AdminOverviewPage() {
     );
   }
 
-  const { metrics, waitingFlags, openAppeals, exams, at } = data;
+  const { metrics, waitingFlags, openAppeals, exams } = data;
   const ends = (e: (typeof exams)[number]) => new Date(e.startTime).getTime() + e.durationMinutes * 60_000;
   const published = exams.filter((e) => e.isPublished);
-  const running = published.filter((e) => new Date(e.startTime).getTime() <= at && ends(e) > at);
+  const running = published.filter((e) => new Date(e.startTime).getTime() <= now && ends(e) > now);
   const next = published
-    .filter((e) => new Date(e.startTime).getTime() > at)
+    .filter((e) => new Date(e.startTime).getTime() > now)
     .sort((a, b) => a.startTime.localeCompare(b.startTime))
     .slice(0, 5);
 
@@ -51,12 +53,14 @@ export function AdminOverviewPage() {
           Create an exam
         </Link>
       </PageHead>
-      {error && <Notice tone="warning">These figures may be out of date. {error}</Notice>}
+      {error && <Notice tone="warning">May be out of date. {error}</Notice>}
+
+      <SampleExam onLoaded={() => void reload()} />
 
       <section className="todo">
         <h2>Waiting for you</h2>
         {waitingFlags.length + openAppeals.length === 0 ? (
-          <p>Nothing. New reviews and appeals will appear here.</p>
+          <p>Nothing right now.</p>
         ) : (
           <ul className="list">
             {waitingFlags.length > 0 && (
@@ -122,7 +126,11 @@ export function AdminOverviewPage() {
                   <strong>
                     <Link to={`/admin/exams/${e.id}`}>{e.title}</Link>
                   </strong>
-                  <span>{formatDateTime(e.startTime)}</span>
+                  <span>
+                    {new Date(e.startTime).getTime() - now < 3_600_000
+                      ? `Starts in ${formatDuration(Math.ceil((new Date(e.startTime).getTime() - now) / 1000))}`
+                      : formatDateTime(e.startTime)}
+                  </span>
                 </div>
                 <span>{e._count.assignments} assigned</span>
               </li>

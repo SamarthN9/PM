@@ -38,11 +38,11 @@ const SHEET_W = 2.1;
 const SHEET_H = 2.97;
 
 const QUESTIONS = [
-  ['For how long should you', 'wash your hands?'],
-  ['Where should raw meat be', 'stored in a fridge?'],
-  ['What does a “use by” date', 'tell you?'],
-  ['What is the safest way to', 'defrost a chicken?'],
-  ['What should you do first', 'in an emergency?']
+  ['What does SQL', 'stand for?'],
+  ['Which sort is fastest', 'on average?'],
+  ['Which structure is', 'last in, first out?'],
+  ['What does a 404', 'error mean?'],
+  ['What does Git use to', 'record changes?']
 ];
 const RECORDS = ['Signed in', 'Exam started', 'Answers saved', 'Record changed', 'Exam finished'];
 const PRINTS = ['7c1e 90ab', '3fd2 18e4', 'b05a 6c77', 'e941 d20f', '58c6 a3be'];
@@ -146,7 +146,7 @@ const reviewNote = () =>
     c.font = `700 72px ${FONT}`;
     c.fillText('Checked by a person', 60, 160);
     c.font = `500 60px ${FONT}`;
-    c.fillText('A relative came in.', 60, 270);
+    c.fillText('A pop-up appeared.', 60, 270);
     c.fillText('No problem found.', 60, 350);
     c.strokeStyle = GREEN;
     c.lineWidth = 16;

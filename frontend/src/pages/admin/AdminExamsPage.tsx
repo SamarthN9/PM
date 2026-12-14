@@ -19,7 +19,7 @@ export function AdminExamsPage() {
       {data?.exams.length === 0 && (
         <section className="empty">
           <h2>No exams yet</h2>
-          <p>Create your first exam, add questions, then choose who takes it.</p>
+          <p>Create your first exam.</p>
         </section>
       )}
       <ul className="list">

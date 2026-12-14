@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { candidateApi } from '../../api/proctorx';
+import { SampleExam } from '../../components/SampleExam';
 import { Loading, Notice, PageHead, StatusTag } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { formatDateTime, formatDuration, formatTime } from '../../lib/format';
@@ -15,7 +16,7 @@ function NextExam({ exam, now }: { exam: CandidateExamSummary; now: number }) {
   const copy = {
     IN_PROGRESS: { when: `Time left: ${formatDuration(untilEnd)}`, button: 'Continue exam' },
     AVAILABLE_TO_START: { when: `Open now. Closes at ${formatTime(exam.endTime)}.`, button: 'Go to exam' },
-    UPCOMING: { when: `Starts in ${formatDuration(untilStart)}`, button: 'Read the instructions' }
+    UPCOMING: { when: `Starts in ${formatDuration(untilStart)}`, button: 'Open' }
   }[exam.status as 'IN_PROGRESS' | 'AVAILABLE_TO_START' | 'UPCOMING'];
 
   return (
@@ -36,7 +37,8 @@ function NextExam({ exam, now }: { exam: CandidateExamSummary; now: number }) {
 
 export function CandidateHomePage() {
   const { user } = useAuth();
-  const { data, error, reload } = useLiveData(candidateApi.listExams);
+  const navigate = useNavigate();
+  const { data, error, reload } = useLiveData(candidateApi.listExams, 5_000);
   const now = useServerNow(data?.serverTime);
 
   const exams = [...(data?.exams ?? [])].sort((a, b) => URGENCY[a.status] - URGENCY[b.status]);
@@ -77,13 +79,14 @@ export function CandidateHomePage() {
       {data && exams.length === 0 && (
         <section className="empty">
           <h2>You have no exams yet</h2>
-          <p>When your organiser gives you an exam, it will appear here by itself.</p>
+          <p>New exams appear here.</p>
         </section>
       )}
       {active.map((exam) => (
         <NextExam key={exam.id} exam={exam} now={now} />
       ))}
-      {exams.length > 0 && active.length === 0 && <p>You have no exams waiting.</p>}
+      {exams.length > 0 && active.length === 0 && <p>No exams waiting.</p>}
+      <SampleExam onLoaded={(id) => navigate(`/candidate/exams/${id}`)} />
 
       {past.length > 0 && (
         <section>
@@ -96,7 +99,7 @@ export function CandidateHomePage() {
                   <span>
                     {exam.attempt?.submittedAt
                       ? `Finished ${formatDateTime(exam.attempt.submittedAt)}`
-                      : `Closed ${formatDateTime(exam.endTime)}. You did not start it.`}
+                      : `Not taken. Closed ${formatDateTime(exam.endTime)}`}
                   </span>
                 </div>
                 <StatusTag status={exam.status} />

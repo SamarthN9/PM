@@ -15,7 +15,7 @@ export function AdminNewExamPage() {
     <div className="page page-read">
       <PageHead
         title="Create an exam"
-        intro="Start with the basics. Next you add questions and candidates, and then you publish it."
+       
         back={{ to: '/admin/exams', label: 'Exams' }}
       />
       <ExamDetailsForm

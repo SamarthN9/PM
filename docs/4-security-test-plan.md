@@ -36,6 +36,7 @@ It also checks that the page made no request for questions, that replies carry `
 | **SEC-09** | **HTTPS Redirect & Same-Origin Production Headers:** `X-Forwarded-Proto: http` in `NODE_ENV=production`. | Supertest (`tests/production-serving.test.ts`) | **Pass:** `301` redirect to `https://`; `index.html` served with `no-store`; unknown `/api/*` returns `404` JSON. |
 | **SEC-10** | **Peeking at another paper during an exam:** a candidate sitting exam A requests the questions of exam B. | Supertest (`tests/fairness-fixes.test.ts`) | **Pass:** Refused with `403`, no question text returned, and a human review is requested on the attempt in progress. |
 | **SEC-11** | **Rewriting a decision:** a reviewer changes an earlier decision and its notes. | Supertest (`tests/fairness-fixes.test.ts`) | **Pass:** Both decisions and both reasons remain in the audit trail. |
+| **SEC-12** | **Demo tools in production:** request the demo accounts or create a sample exam on the live system. | Supertest (`tests/sample-exam.test.ts`) | **Pass:** `404` for both. Outside production, a sample exam's questions are still refused before its start time. |
 
 ## 4. Security checks in the pipeline (shift left)
 
@@ -47,7 +48,7 @@ These run on every push and pull request, in `.github/workflows/ci.yml`. A failu
 | Static analysis (CodeQL) | Injection and other known unsafe code patterns |
 | Type checking | Missing or misused fields, such as an answer key in a reply |
 | Dependency audit | Known vulnerabilities in packages that ship |
-| Backend security tests | Access-control, timing, race and audit-chain failures (SEC-02 to SEC-11) |
+| Backend security tests | Access-control, timing, race and audit-chain failures (SEC-02 to SEC-12) |
 | Browser test of the original attack | The return of the historic breach (SEC-01) |
 | Production build | Code that works only in development |
 

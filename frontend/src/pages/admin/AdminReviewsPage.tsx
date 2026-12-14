@@ -24,7 +24,7 @@ const loadFlags = () => adminApi.listFlags();
 export function AdminReviewsPage() {
   const [params] = useSearchParams();
   const show = VIEWS[params.get('show') ?? ''] ? params.get('show')! : 'waiting';
-  const { data, error } = useLiveData(loadFlags, 10_000);
+  const { data, error } = useLiveData(loadFlags, 5_000);
   if (!data && !error) return <Loading>Loading reviews…</Loading>;
 
   const flags = data?.flags ?? [];
@@ -34,7 +34,7 @@ export function AdminReviewsPage() {
     <div className="page">
       <PageHead
         title="Reviews"
-        intro="The system only asks you to look. It never decides that someone cheated, and it never changes marks."
+        intro="You decide. The system never decides that someone cheated."
       />
       {error && <Notice tone="error">{error}</Notice>}
       <nav className="filters" aria-label="Show">

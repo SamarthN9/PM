@@ -39,7 +39,7 @@ export function AdminCandidatesPage() {
 
   return (
     <div className="page">
-      <PageHead title="Candidates" intro="People who can sign in and take exams." />
+      <PageHead title="Candidates" />
       {error && <Notice tone="error">{error}</Notice>}
 
       <div className="two-col">
@@ -89,7 +89,7 @@ export function AdminCandidatesPage() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </Field>
-            <Field label="First password" hint="At least 8 characters. Give it to the candidate privately.">
+            <Field label="First password" hint="At least 8 characters.">
               <input
                 required
                 minLength={8}

@@ -27,6 +27,21 @@ export const systemApi = {
   health: () => apiRequest<{ serverTime: string }>('/health', { skipUnauthorizedCallback: true })
 };
 
+export interface DemoAccount {
+  label: string;
+  email: string;
+  password: string;
+}
+
+export const demoApi = {
+  info: () => apiRequest<{ accounts?: DemoAccount[] }>('/demo', { skipUnauthorizedCallback: true }),
+  loadExam: (startsInSeconds: number, durationMinutes: number) =>
+    apiRequest<{ exam: { id: string; title: string; startTime: string } }>('/demo/exam', {
+      method: 'POST',
+      body: JSON.stringify({ startsInSeconds, durationMinutes })
+    })
+};
+
 export const authApi = {
   login: (email: string, password: string) =>
     apiRequest<{ user: AuthUser }>('/auth/login', {

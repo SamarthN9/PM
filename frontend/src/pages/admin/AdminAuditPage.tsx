@@ -41,7 +41,7 @@ export function AdminAuditPage() {
     <div className="page">
       <PageHead
         title="Audit trail"
-        intro="Every important action, in order. Each record carries the fingerprint of the record before it, so a changed or missing record breaks the chain."
+        intro="Each record carries the fingerprint of the one before it, so any change breaks the chain."
       >
         <button type="button" className="btn" onClick={() => void check()} disabled={checking}>
           {checking ? 'Checking…' : 'Check the whole trail'}

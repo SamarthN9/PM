@@ -77,7 +77,7 @@ async function resetAndSeedTestDb() {
 async function signIn(page: import('@playwright/test').Page, email: string, password: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
@@ -229,7 +229,7 @@ test.describe('ProctorX in a real browser', () => {
     await expect(page.getByText('Expired Window Exam')).toBeVisible();
 
     // Open upcoming exam metadata
-    await page.getByRole('link', { name: 'Read the instructions' }).click();
+    await page.getByRole('link', { name: 'Open', exact: true }).click();
     await expect(page.getByRole('heading', { name: /^Starts in/ })).toBeVisible();
 
     // No /questions or /start call was made, no-store headers present, and secret text is absent everywhere
@@ -352,7 +352,7 @@ test.describe('ProctorX in a real browser', () => {
     await expect(page.getByLabel('Cache-Control: no-store')).toBeChecked();
 
     // Navigate to Q2, simulate one 500 error on save, confirm UI shows error + Retry, then succeed
-    await page.getByRole('button', { name: 'Next question' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText('Which HTTP status rejects unauthorized role access?')).toBeVisible();
 
     await page.route('**/api/candidate/attempts/*/responses', async (route) => {
@@ -539,5 +539,20 @@ test.describe('ProctorX in a real browser', () => {
     await expect(page.getByText(/Time ran out/)).toBeVisible();
     const closed = await prisma.attempt.findFirstOrThrow({ where: { examinationId: exam.id } });
     expect(closed).toMatchObject({ status: 'SUBMITTED', score: 0, maxScore: 2 });
+  });
+
+  test('demonstration: one-click sign-in, a sample exam in 5 seconds, and the early request refused', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Student', exact: true }).click();
+    await page.getByRole('button', { name: 'Load sample exam' }).click();
+    await expect(page.getByRole('heading', { name: /^Starts in/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Try to get the questions early' }).click();
+    await expect(page.getByText(/Refused \(403\)/)).toBeVisible();
+    expect(await page.content()).not.toContain('last in, first out');
+
+    // The button appears by itself when the server says it is time.
+    await page.getByRole('button', { name: 'Start exam' }).click({ timeout: 10_000 });
+    await expect(page.getByText(/last in, first out/)).toBeVisible();
+    expect(await prisma.auditRecord.count({ where: { eventType: 'UNAUTHORIZED_QUESTION_ACCESS' } })).toBe(1);
   });
 });

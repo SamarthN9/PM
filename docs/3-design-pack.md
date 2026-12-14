@@ -126,6 +126,7 @@ Stack: TypeScript, Express, PostgreSQL 17 with Prisma, React with Vite, Three.js
 ## 6. API endpoints
 
 - **System:** `GET /api/health`, `GET /api/audit`, `GET /api/audit/verify`
+- **Demonstration (not available in production):** `GET /api/demo`, `POST /api/demo/exam`
 - **Auth:** `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
 - **Admin:**
   - `POST /api/admin/users`, `GET /api/admin/users`

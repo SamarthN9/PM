@@ -94,7 +94,7 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
     renderAdminAt('/admin');
     expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByText('Exam attempts').nextElementSibling).toHaveTextContent('4');
-    expect(screen.getByText(/New reviews and appeals will appear here/)).toBeInTheDocument();
+    expect(screen.getByText('Nothing right now.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Audit trail' }));
     await user.click(await screen.findByRole('button', { name: 'Check the whole trail' }));

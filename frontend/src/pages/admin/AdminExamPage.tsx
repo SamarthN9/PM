@@ -75,7 +75,7 @@ export function AdminExamPage() {
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
       {locked ? (
-        <Notice>The exam has started, so its questions and times can no longer be changed.</Notice>
+        <Notice>The exam has started. It can no longer be changed.</Notice>
       ) : exam.isPublished ? (
         <Notice
           action={
@@ -89,7 +89,7 @@ export function AdminExamPage() {
             </button>
           }
         >
-          Candidates can see the name, time and instructions. Questions stay on the server until{' '}
+          Questions stay on the server until{' '}
           {formatDateTime(exam.startTime)}.
         </Notice>
       ) : (
@@ -105,7 +105,7 @@ export function AdminExamPage() {
             </button>
           }
         >
-          {missing.length > 0 ? `Before you publish, ${missing.join(' and ')}.` : 'Everything is ready. Publish when you are happy with it.'}
+          {missing.length > 0 ? `Before you publish, ${missing.join(' and ')}.` : 'Ready to publish.'}
         </Notice>
       )}
 

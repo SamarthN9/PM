@@ -41,7 +41,7 @@ export function useLiveData<T>(load: () => Promise<T>, refreshMs = 15_000) {
 
 /** Ticks once a second and returns the server's time, so a wrong clock on the computer does no harm. */
 export function useServerNow(serverTime: string | undefined): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [, tick] = useState(0);
   const offset = useRef(0);
   const seen = useRef<string | undefined>(undefined);
   if (serverTime && serverTime !== seen.current) {
@@ -49,10 +49,10 @@ export function useServerNow(serverTime: string | undefined): number {
     offset.current = new Date(serverTime).getTime() - Date.now();
   }
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => tick((n) => n + 1), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  return Math.max(now, 0) + offset.current;
+  return Date.now() + offset.current;
 }
 
 // True only for the first exam page shown after the candidate pressed refresh.

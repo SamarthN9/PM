@@ -42,7 +42,7 @@ You need Node.js 22 or newer and PostgreSQL 17.
 createdb proctorx_dev && createdb proctorx_test
 cp .env.example .env            # then set your database address
 npm install && npm run prisma:generate && npm run prisma:migrate
-npm run db:seed                 # accounts and two practice exams
+npm run db:seed                 # demo accounts
 npm run dev                     # API on port 4000
 ```
 
@@ -60,7 +60,24 @@ Open http://localhost:5173.
 | `candidate1@proctorx.local` | `CandidateDevPass123!` |
 | `candidate2@proctorx.local` | `CandidateDevPass123!` |
 
-The seed adds one exam that is open now and one that starts in 20 minutes. Run it again later for fresh ones.
+The sign-in page has a one-click button for each account.
+
+## Show it (about 3 minutes)
+
+Use two windows, one of them private, so both people stay signed in.
+
+1. **Window 1:** choose **Examiner**. **Window 2:** choose **Student**.
+2. **Student:** choose 15 sec and press **Load sample exam**.
+3. Press **Try to get the questions early**. The server refuses. This is the original breach, repeated.
+4. The Start button appears by itself. Start, and answer a question.
+5. Switch to another window and back, three times. The examiner's Overview shows a review within seconds.
+6. **Student:** finish the exam, open **Reviews and appeals**, and send an appeal.
+7. **Examiner:** open the review, decide, and answer the appeal.
+8. **Examiner:** open **Audit trail** and press **Check the whole trail**.
+
+To show the automatic hand-in, load a sample exam that lasts 1 minute and wait.
+
+The demo accounts and the sample exam do not exist when `NODE_ENV=production`.
 
 ## Test it
 

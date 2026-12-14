@@ -62,7 +62,7 @@ export function ExamDetailsForm({
           <input type="number" required min={1} max={600} value={form.durationMinutes} onChange={set('durationMinutes')} />
         </Field>
       </div>
-      <Field label="Instructions for candidates" hint="Candidates can read these before the exam starts. Do not put questions here.">
+      <Field label="Instructions for candidates" hint="Shown before the exam starts. Do not put questions here.">
         <textarea rows={4} maxLength={5000} value={form.instructions} onChange={set('instructions')} />
       </Field>
       <button type="submit" className="btn" disabled={busy}>

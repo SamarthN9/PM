@@ -3,12 +3,46 @@ import { Link, useParams } from 'react-router-dom';
 import { ApiClientError } from '../../api/client';
 import { candidateApi } from '../../api/proctorx';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { useDemo } from '../../components/SampleExam';
 import { Loading, Notice, PageHead } from '../../components/ui';
 import { formatClock, formatDateTime, formatDuration, formatTime, optionLetter } from '../../lib/format';
 import { errorText, useLeaveNotice, useServerNow, wasReopened } from '../../lib/hooks';
 import type { CandidateExamSummary, CandidateQuestion, CandidateQuestionsPayload } from '../../types/api';
 
 const BACK = { to: '/candidate', label: 'My exams' };
+
+/** Repeats the attack from the old system for an audience: ask for the paper before the start time. */
+function EarlyAccessDemo({ examId }: { examId: string }) {
+  const demo = useDemo();
+  const [answer, setAnswer] = useState<string | null>(null);
+  if (!demo) return null;
+
+  const attempt = async () => {
+    try {
+      const { questions } = await candidateApi.getQuestions(examId);
+      setAnswer(`The server sent ${questions.length} questions.`);
+    } catch (err) {
+      setAnswer(
+        err instanceof ApiClientError && err.status === 403
+          ? 'Refused (403). The server sent no questions and recorded the request.'
+          : errorText(err, 'The request did not reach the server.')
+      );
+    }
+  };
+
+  return (
+    <section>
+      <button type="button" className="btn btn-quiet" onClick={() => void attempt()}>
+        Try to get the questions early
+      </button>
+      {answer && (
+        <div className="early-answer">
+          <Notice>{answer}</Notice>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function CandidateExamPage() {
   const { examId = '' } = useParams<{ examId: string }>();
@@ -108,13 +142,9 @@ export function CandidateExamPage() {
       <section>
         <h2>During the exam</h2>
         <ul className="plain-list">
-          <li>Stay on the exam page. Close other programs first if you can.</li>
-          <li>
-            If you leave the page, we make a note of it. One or two slips are ignored. After three, a person looks at
-            what happened.
-          </li>
-          <li>We do not use your camera or microphone.</li>
-          <li>If time runs out, the answers you have chosen are handed in for you.</li>
+          <li>Stay on this page. Leaving it three times asks a person to review.</li>
+          <li>No camera. No microphone.</li>
+          <li>When time runs out, your answers are handed in for you.</li>
         </ul>
       </section>
     </>
@@ -127,13 +157,13 @@ export function CandidateExamPage() {
 
       {exam.status === 'UPCOMING' && (
         <>
-          <section className="callout">
+          <section className="callout callout-wait">
             <h2>{untilStart > 0 ? `Starts in ${formatDuration(untilStart)}` : 'Opening now…'}</h2>
             <p>
-              {formatDateTime(exam.startTime)}. You will have {formatDuration(exam.durationMinutes * 60)}.
+              {formatDuration(exam.durationMinutes * 60)} long. The Start button appears here.
             </p>
-            <p>Leave this page open. A Start button will appear here when it is time.</p>
           </section>
+          <EarlyAccessDemo examId={exam.id} />
           {rules}
         </>
       )}
@@ -143,8 +173,7 @@ export function CandidateExamPage() {
           <section className="callout">
             <h2>You can start now</h2>
             <p>
-              The exam closes at {formatTime(exam.endTime)}, so you have{' '}
-              {formatDuration(Math.ceil((new Date(exam.endTime).getTime() - now) / 60_000) * 60)}.
+              Closes in {formatDuration(Math.ceil((new Date(exam.endTime).getTime() - now) / 1000))}.
             </p>
             <button type="button" className="btn btn-large" onClick={() => void start()} disabled={starting}>
               {starting ? 'Starting…' : 'Start exam'}
@@ -159,10 +188,9 @@ export function CandidateExamPage() {
           <h2>Your exam is handed in</h2>
           <p>
             {exam.attempt?.submittedAt && exam.attempt.submittedAt >= exam.attempt.expiresAt
-              ? `Time ran out at ${formatTime(exam.attempt.submittedAt)}. The answers you had chosen were handed in for you.`
-              : `We received your answers on ${exam.attempt?.submittedAt ? formatDateTime(exam.attempt.submittedAt) : 'time'}.`}
+              ? `Time ran out at ${formatTime(exam.attempt.submittedAt)}. Your saved answers were handed in.`
+              : `Received ${exam.attempt?.submittedAt ? formatDateTime(exam.attempt.submittedAt) : 'on time'}.`}
           </p>
-          <p>Your organiser will tell you your result. You do not need to do anything else.</p>
           <div className="row">
             <Link to="/candidate" className="btn">
               Back to my exams
@@ -178,7 +206,7 @@ export function CandidateExamPage() {
         <section className="callout">
           <h2>This exam is closed</h2>
           <p>
-            It ended on {formatDateTime(exam.endTime)}. If you could not take it, please contact your organiser.
+            It ended on {formatDateTime(exam.endTime)}.
           </p>
         </section>
       )}
@@ -200,7 +228,7 @@ function ExamPaper({
   const { attemptId } = paper;
   const [questions, setQuestions] = useState<CandidateQuestion[]>(paper.questions);
   const [index, setIndex] = useState(0);
-  const [saveMessage, setSaveMessage] = useState('Your answers are saved as you choose them.');
+  const [saveMessage, setSaveMessage] = useState('Answers save by themselves');
   const [unsaved, setUnsaved] = useState<Record<string, number>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -289,7 +317,7 @@ function ExamPaper({
         <p className="exam-save" role="status">
           {saveMessage}
         </p>
-        <p className={`exam-time ${secondsLeft <= 300 ? 'exam-time-low' : ''}`}>
+        <p className={`exam-time ${secondsLeft <= Math.min(300, exam.durationMinutes * 12) ? 'exam-time-low' : ''}`}>
           <span>Time left</span> <b>{formatClock(secondsLeft)}</b>
         </p>
       </div>
@@ -303,7 +331,7 @@ function ExamPaper({
             </button>
           }
         >
-          You left the exam page and we made a note of it. Please stay here until you finish.
+          You left the exam page. This was noted.
         </Notice>
       )}
       {saveError && (
@@ -323,7 +351,7 @@ function ExamPaper({
       )}
 
       {!question ? (
-        <Notice tone="warning">This exam has no questions. Please contact your organiser.</Notice>
+        <Notice tone="warning">This exam has no questions.</Notice>
       ) : (
         <div className="exam-grid">
           <section className="question">
@@ -352,11 +380,11 @@ function ExamPaper({
             </fieldset>
             <div className="row row-apart">
               <button type="button" className="btn btn-quiet" disabled={index === 0} onClick={() => goTo(index - 1)}>
-                Previous question
+                Previous
               </button>
               {index < questions.length - 1 ? (
                 <button type="button" className="btn" onClick={() => goTo(index + 1)}>
-                  Next question
+                  Next
                 </button>
               ) : (
                 <button type="button" className="btn" onClick={() => setConfirming(true)}>
@@ -413,7 +441,7 @@ function ExamPaper({
             ? `You have answered all ${questions.length} questions.`
             : `You have not answered question${missing.length > 1 ? 's' : ''} ${missing.join(', ')}.`}
         </p>
-        <p>After you hand it in, you cannot change your answers.</p>
+        <p>You cannot change your answers after this.</p>
       </ConfirmDialog>
     </div>
   );

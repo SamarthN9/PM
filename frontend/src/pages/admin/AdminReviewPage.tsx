@@ -127,8 +127,7 @@ export function AdminReviewPage() {
             ) : (
               <>
                 <p>
-                  The list shows what the browser noticed, not why. A family member, a phone call or a pop-up can look
-                  the same as cheating. If you are not sure, choose “Not enough evidence”.
+                  The list shows what happened, not why. Not sure? Choose “Not enough evidence”.
                 </p>
                 <DecisionForm
                   legend="What do you think happened?"
@@ -169,7 +168,7 @@ export function AdminReviewPage() {
                 <>
                   {reviewed && flag.reviewedBy?.id === user?.id && (
                     <Notice tone="info">
-                      You also made the first decision. If you can, ask a colleague to answer this appeal.
+                      You made the first decision. If you can, ask a colleague to answer this appeal.
                     </Notice>
                   )}
                   {appeal.status === 'SUBMITTED' && (

@@ -70,7 +70,7 @@ export function QuestionForm({
       </Field>
       <fieldset className="answers">
         <legend>Answers</legend>
-        <p className="hint">Fill in the circle beside the correct one. Leave spare rows empty.</p>
+        <p className="hint">Fill in the circle beside the correct one.</p>
         {options.map((text, i) => (
           <div key={i} className="answer-row">
             <label>

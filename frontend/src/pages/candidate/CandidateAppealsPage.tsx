@@ -32,7 +32,6 @@ function AppealForm({ flagId, onSent }: { flagId: string; onSent: () => Promise<
     <form className="stack" onSubmit={submit} noValidate>
       <Field
         label="Tell us what happened"
-        hint="For example: a family member came in, or a message appeared on the screen."
         error={error}
       >
         <textarea rows={4} maxLength={3000} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -62,7 +61,7 @@ function FlagCase({ flag, onSent }: { flag: CandidateFlag; onSent: () => Promise
       <ol className="progress">
         <li className="done">Activity noted</li>
         <li className={reviewed ? 'done' : ''}>
-          {reviewed ? 'A person has reviewed it' : 'A person will review it'}
+          {reviewed ? 'Reviewed by a person' : 'A person reviews it'}
         </li>
         <li className={appeal ? 'done' : ''}>{appeal ? 'You sent an appeal' : 'You can appeal'}</li>
         <li className={appeal?.decision ? 'done' : ''}>{appeal?.decision ? 'Appeal decided' : 'Written decision'}</li>
@@ -79,7 +78,7 @@ function FlagCase({ flag, onSent }: { flag: CandidateFlag; onSent: () => Promise
             <dd className="prewrap">
               {appeal.decision && appeal.decidedAt
                 ? `${appeal.decision === 'APPROVED' ? 'We accept your appeal.' : 'We did not accept your appeal.'} ${appeal.decisionReason ?? ''}`
-                : 'Your appeal has been sent. A person will read it and write back to you here.'}
+                : 'Waiting for an answer. It will appear here.'}
             </dd>
           </div>
         </dl>
@@ -91,20 +90,20 @@ function FlagCase({ flag, onSent }: { flag: CandidateFlag; onSent: () => Promise
 }
 
 export function CandidateAppealsPage() {
-  const { data, error, reload } = useLiveData(candidateApi.listFlags);
+  const { data, error, reload } = useLiveData(candidateApi.listFlags, 5_000);
   if (!data && !error) return <Loading>Loading your reviews…</Loading>;
 
   return (
     <div className="page page-read">
       <PageHead
         title="Reviews and appeals"
-        intro="Sometimes we ask a person to look at what happened during an exam. This does not mean you did anything wrong, and it never changes your result by itself."
+        intro="A review does not mean you did anything wrong. It never changes your result by itself."
       />
       {error && <Notice tone="error">{error}</Notice>}
       {data?.flags.length === 0 && (
         <section className="empty">
           <h2>Nothing to review</h2>
-          <p>If that changes, you will see it here and can tell us your side.</p>
+          <p>All clear.</p>
         </section>
       )}
       {data?.flags.map((flag) => (

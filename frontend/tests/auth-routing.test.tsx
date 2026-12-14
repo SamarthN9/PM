@@ -55,7 +55,7 @@ describe('Authentication, Form Validation & Role Route Separation', () => {
     expect(screen.getByText(/Enter your email address/)).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveFocus();
 
-    const toggle = screen.getByRole('checkbox', { name: 'Show what I am typing' });
+    const toggle = screen.getByRole('checkbox', { name: 'Show password' });
     const pwdInput = screen.getByLabelText('Password');
     expect(pwdInput).toHaveAttribute('type', 'password');
     await user.click(toggle);

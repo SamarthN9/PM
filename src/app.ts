@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from './lib/errors';
 import { adminRouter } from './routes/admin.routes';
 import { authRouter } from './routes/auth.routes';
 import { candidateRouter } from './routes/candidate.routes';
+import { demoRouter } from './routes/demo.routes';
 import { systemRouter } from './routes/system.routes';
 
 export function createApp() {
@@ -48,6 +49,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/candidate', candidateRouter);
+  if (env.NODE_ENV !== 'production') app.use('/api/demo', demoRouter);
   app.use('/api', notFoundHandler);
 
   const frontendDistDir = path.resolve(process.cwd(), 'frontend/dist');

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Field, Notice } from '../components/ui';
+import { useDemo } from '../components/SampleExam';
 import { useAuth } from '../context/AuthContext';
 import { errorText } from '../lib/hooks';
 
@@ -15,9 +16,23 @@ export function LoginPage() {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
+  const demo = useDemo();
+
+  const signIn = async (withEmail: string, withPassword: string) => {
+    clearSessionNotice();
+    setBusy(true);
+    try {
+      const user = await login(withEmail, withPassword);
+      navigate(user.role === 'ADMIN' ? '/admin' : '/candidate', { replace: true });
+    } catch (err) {
+      setErrors({ form: errorText(err, 'We could not sign you in. Please try again.') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    clearSessionNotice();
     const next = {
       email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
         ? undefined
@@ -28,22 +43,12 @@ export function LoginPage() {
     if (next.email) return emailRef.current?.focus();
     if (next.password) return passwordRef.current?.focus();
 
-    setBusy(true);
-    try {
-      const user = await login(email.trim(), password);
-      navigate(user.role === 'ADMIN' ? '/admin' : '/candidate', { replace: true });
-    } catch (err) {
-      setErrors({ form: errorText(err, 'We could not sign you in. Please try again.') });
-    } finally {
-      setBusy(false);
-    }
+    await signIn(email.trim(), password);
   };
 
   return (
     <div className="page page-narrow">
       <h1>Sign in</h1>
-      <p className="intro">Use the email and password your exam organiser gave you.</p>
-
       {sessionNotice && <Notice tone="warning">{sessionNotice}</Notice>}
       {errors.form && <Notice tone="error">{errors.form}</Notice>}
 
@@ -72,13 +77,30 @@ export function LoginPage() {
         </Field>
         <label className="check">
           <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
-          <span>Show what I am typing</span>
+          <span>Show password</span>
         </label>
         <button type="submit" className="btn btn-large" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <p className="hint after-form">Forgotten your password? Contact your exam organiser.</p>
+      {demo && (
+        <section className="demo-accounts" aria-label="Demo accounts">
+          <p>Or use a demo account</p>
+          <div className="row">
+            {demo.map((account) => (
+              <button
+                key={account.email}
+                type="button"
+                className="btn btn-quiet"
+                disabled={busy}
+                onClick={() => void signIn(account.email, account.password)}
+              >
+                {account.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

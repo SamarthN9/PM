@@ -963,3 +963,6 @@ The following rules were approved by the project owner to resolve Phase 1 implem
    - When the deadline passes during an attempt, the server closes the attempt at the deadline and marks the answers already saved. Late answers are still rejected.
    - One absence from the exam is one integrity event, even if the browser reports it twice. Refreshing the page is not an absence.
    - The server itself records `UNAUTHORIZED_RESOURCE_ACCESS` when a candidate with an attempt in progress requests another paper they may not see.
+6. **Demonstration Tools (outside production only):**
+   - A signed-in user can load a sample exam that starts in 5 to 60 seconds. It is an ordinary exam: every timing, assignment and delivery rule applies to it.
+   - The sign-in page offers the local seed accounts in one click. Both tools return `404` when `NODE_ENV=production`.
