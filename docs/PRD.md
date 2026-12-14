@@ -859,25 +859,9 @@ The application must not be declared production-ready merely because it runs loc
 
 The repository must contain:
 
-- `README.md`
-- `docs/PRD.md`
-- `docs/TRD.md`
-- `docs/SRS.md`
-- `docs/report.md`
-- `docs/testing.md`
-- `docs/updateme.md`
-
-The PRD is the source of truth for product scope.
-
-The TRD defines the technical implementation.
-
-The SRS defines the detailed software requirements.
-
-The report summarizes the project and its validation results.
-
-The testing document records the test plan and actual test results.
-
-The update document records the current implementation state and next required action.
+- `README.md`, with a map from each case study requirement to its evidence
+- `docs/PRD.md`, the source of truth for product scope
+- one document for each of the six academic deliverables, `docs/1-…` to `docs/6-…`
 
 Documentation must remain concise and understandable.
 
@@ -975,3 +959,7 @@ The following rules were approved by the project owner to resolve Phase 1 implem
 4. **Accounts and Seeding (FR-01, Section 2.2):**
    - Public registration remains prohibited. Administrators create candidate accounts via an admin-only API endpoint.
    - Local development uses a synthetic seed script (`1` admin, sample candidates, and sample rule config) whose credentials must be rotated outside local development.
+5. **Fairness Clarifications (FR-05, FR-06):**
+   - When the deadline passes during an attempt, the server closes the attempt at the deadline and marks the answers already saved. Late answers are still rejected.
+   - One absence from the exam is one integrity event, even if the browser reports it twice. Refreshing the page is not an absence.
+   - The server itself records `UNAUTHORIZED_RESOURCE_ACCESS` when a candidate with an attempt in progress requests another paper they may not see.

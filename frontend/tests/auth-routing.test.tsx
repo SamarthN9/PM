@@ -48,18 +48,17 @@ describe('Authentication, Form Validation & Role Route Separation', () => {
     const user = userEvent.setup();
     renderAt('/login');
 
-    expect(await screen.findByRole('heading', { name: 'ProctorX Sign In' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
 
     // Submit empty -> accessible validation message and focus
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(screen.getByText('Email address is required.')).toBeInTheDocument();
+    expect(screen.getByText(/Enter your email address/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveFocus();
 
-    // Password toggle aria-pressed
-    const toggleBtn = screen.getByRole('button', { name: 'Show' });
+    const toggle = screen.getByRole('checkbox', { name: 'Show what I am typing' });
     const pwdInput = screen.getByLabelText('Password');
     expect(pwdInput).toHaveAttribute('type', 'password');
-    await user.click(toggleBtn);
-    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+    await user.click(toggle);
     expect(pwdInput).toHaveAttribute('type', 'text');
 
     // Invalid credentials error from server
@@ -90,18 +89,18 @@ describe('Authentication, Form Validation & Role Route Separation', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     renderAt('/admin');
-    expect(await screen.findByRole('heading', { name: 'Permission Denied' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Return to Authorized Dashboard' })).toHaveAttribute(
+    expect(await screen.findByRole('heading', { name: 'This page is not for your account' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to my home page' })).toHaveAttribute(
       'href',
       '/candidate'
     );
 
     // Navigating to /candidate triggers 401 on API -> clears session and redirects to /login with notice
     const user = userEvent.setup();
-    await user.click(screen.getByRole('link', { name: 'Return to Authorized Dashboard' }));
+    await user.click(screen.getByRole('link', { name: 'Go to my home page' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'ProctorX Sign In' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     });
     expect(screen.getByRole('alert')).toHaveTextContent(/session expired/i);
     expect(window.localStorage?.length ?? 0).toBe(0);

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,6 +77,9 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
           201
         );
       }
+      if (url.includes('/admin/flags?')) return jsonResponse({ flags: [] });
+      if (url.endsWith('/admin/appeals')) return jsonResponse({ appeals: [] });
+      if (url.endsWith('/admin/exams')) return jsonResponse({ exams: [] });
       if (url.includes('/audit/verify')) {
         return jsonResponse({ valid: true, checkedCount: 12 });
       }
@@ -89,22 +92,26 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
 
     const user = userEvent.setup();
     renderAdminAt('/admin');
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    expect(screen.getByText('Exam attempts').nextElementSibling).toHaveTextContent('4');
+    expect(screen.getByText(/New reviews and appeals will appear here/)).toBeInTheDocument();
 
-    expect(await screen.findByRole('heading', { name: 'Administration Dashboard' })).toBeInTheDocument();
-    expect(await screen.findByText('Total Examinations')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Registered Accounts (1)' })).toHaveAttribute('tabIndex', '0');
+    await user.click(screen.getByRole('link', { name: 'Audit trail' }));
+    await user.click(await screen.findByRole('button', { name: 'Check the whole trail' }));
+    expect(await screen.findByText('All 12 records match.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Verify Audit Chain' }));
-    expect(await screen.findByText(/Verified 12 audit records/i)).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText('Full name'), 'New Candidate');
+    await user.click(screen.getByRole('link', { name: 'Candidates' }));
+    await user.type(await screen.findByLabelText('Full name'), 'New Candidate');
     await user.type(screen.getByLabelText('Email'), 'newcand@proctorx.local');
-    await user.type(screen.getByLabelText('Initial password'), 'StrongPass123!');
-    await user.click(screen.getByRole('button', { name: 'Create Candidate' }));
-    expect(await screen.findByText(/Created candidate account for newcand@proctorx.local/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('First password'), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: 'Add candidate' }));
+    expect(
+      await screen.findByText('New Candidate can now sign in with newcand@proctorx.local.')
+    ).toBeInTheDocument();
   });
 
   it('displays admin-only scores on exam detail and supports human integrity flag & appeal review', async () => {
+    let withAttempt = false;
     let flagStatus = 'PENDING';
     let appealStatus = 'SUBMITTED';
 
@@ -122,9 +129,9 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
             title: 'Network Security',
             description: 'Midterm',
             instructions: 'Be careful',
-            startTime: '2026-12-10T10:00:00.000Z',
+            startTime: '2099-12-10T10:00:00.000Z',
             durationMinutes: 60,
-            isPublished: true,
+            isPublished: false,
             questions: [
               {
                 id: 'q1',
@@ -142,7 +149,7 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
       }
       if (url.endsWith('/admin/exams/ex-1/attempts')) {
         return jsonResponse({
-          attempts: [
+          attempts: !withAttempt ? [] : [
             {
               id: 'att-1',
               examinationId: 'ex-1',
@@ -228,8 +235,15 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
                 { id: 'e1', eventType: 'FOCUS_LOSS', occurredAt: '2026-12-10T10:08:00.000Z', metadata: {} }
               ]
             },
-            reviewedBy: null,
-            appeal: null
+            reviewedBy: flagStatus === 'PENDING' ? null : { id: 'a1', email: 'a', name: 'Admin User' },
+            appeal: {
+              id: 'app-1',
+              status: appealStatus,
+              reason: 'System alert interrupted screen.',
+              decision: appealStatus === 'RESOLVED' ? 'APPROVED' : null,
+              decisionReason: appealStatus === 'RESOLVED' ? 'Verified benign alert.' : null,
+              decidedAt: appealStatus === 'RESOLVED' ? '2026-12-10T10:30:00.000Z' : null
+            }
           }
         });
       }
@@ -274,35 +288,42 @@ describe('Administrator Dashboard, Exam Management, Score View & Integrity Revie
 
     const user = userEvent.setup();
     renderAdminAt('/admin/exams/ex-1');
-    expect(await screen.findByText('5 / 5')).toBeInTheDocument();
-    expect(screen.getByText('Correct answer')).toBeInTheDocument();
 
-    // Edit existing draft question inline
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    const editPromptBox = screen.getByLabelText(/Edit prompt/i);
-    await user.clear(editPromptBox);
-    await user.type(editPromptBox, 'Updated HTTPS port?');
-    await user.click(screen.getByRole('button', { name: 'Save Question' }));
-    expect(await screen.findByText('Question updated.')).toBeInTheDocument();
+    // A draft question can be changed before the exam starts
+    await user.click(await screen.findByRole('button', { name: 'Change question 1' }));
+    const prompt = screen.getAllByLabelText('Question')[0]!;
+    await user.clear(prompt);
+    await user.type(prompt, 'Updated HTTPS port?');
+    await user.click(screen.getByRole('button', { name: 'Save question' }));
+    expect(await screen.findByText('Question 1 saved.')).toBeInTheDocument();
+    cleanup();
 
-    // Navigate via top nav to Integrity & Appeals
-    await user.click(screen.getByRole('link', { name: 'Integrity & Appeals' }));
-    expect(
-      await screen.findByText(/Flags do not prove misconduct and never automatically disqualify/i)
-    ).toBeInTheDocument();
+    // Once someone has started, marks are shown and editing is gone
+    withAttempt = true;
+    renderAdminAt('/admin/exams/ex-1');
+    expect(await screen.findByText('5 of 5')).toBeInTheDocument();
+    expect(screen.getByText(/can no longer be changed/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change question 1' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Inspect Evidence & Review/i }));
-    expect(await screen.findByText('FOCUS_LOSS')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Review reason / notes'), 'Benign blur confirmed.');
-    await user.click(screen.getByRole('button', { name: 'Save Review Decision' }));
-    expect(
-      await screen.findByText(/Flag review decision recorded. Original event history remains preserved/i)
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Reviews' }));
+    expect(await screen.findByText(/never decides that someone cheated/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('link', { name: 'Candidate One' }));
+    expect(await screen.findByText('Clicked outside the exam window')).toBeInTheDocument();
 
-    // Switch to Appeals tab and resolve appeal
-    await user.click(screen.getByRole('tab', { name: /Candidate Appeals/i }));
-    await user.type(screen.getByLabelText('Decision reason'), 'Verified benign alert.');
-    await user.click(screen.getByRole('button', { name: 'Resolve Appeal' }));
-    expect(await screen.findByText(/Appeal resolved and decision recorded/i)).toBeInTheDocument();
+    // No decision is preselected, so saving without choosing is refused
+    expect(screen.getAllByRole('radio').every((r) => !(r as HTMLInputElement).checked)).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Save decision' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a decision first.');
+    await user.click(screen.getByLabelText('No problem found'));
+    await user.type(screen.getByLabelText('Why?'), 'Benign blur confirmed.');
+    await user.click(screen.getByRole('button', { name: 'Save decision' }));
+    expect(await screen.findByText(/original record has not been changed/)).toBeInTheDocument();
+    expect(screen.getByText(/ask a colleague to answer this appeal/)).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText('Accept the appeal'));
+    await user.type(screen.getByLabelText('What should we tell the candidate?'), 'Verified benign alert.');
+    await user.click(screen.getByRole('button', { name: 'Send final answer' }));
+    expect(await screen.findByText('Answer sent to the candidate.')).toBeInTheDocument();
+    expect(screen.getByText(/This answer is final/)).toBeInTheDocument();
   });
 });

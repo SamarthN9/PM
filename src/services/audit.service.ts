@@ -16,6 +16,8 @@ export interface AuditWriteInput {
 export interface AuditVerificationResult {
   valid: boolean;
   checkedCount: number;
+  /** Hash of the newest record. Keep a copy elsewhere: it is what exposes removal of the latest records. */
+  headHash?: string;
   brokenAtSequence?: number;
   brokenRecordId?: string;
   reason?: string;
@@ -152,6 +154,7 @@ export async function verifyAuditChain(): Promise<AuditVerificationResult> {
 
   return {
     valid: true,
-    checkedCount: records.length
+    checkedCount: records.length,
+    headHash: records.at(-1)?.currentHash
   };
 }

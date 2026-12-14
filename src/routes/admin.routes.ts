@@ -8,7 +8,7 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { getUuidParam, validateUuidParams } from '../middleware/params';
 import { validateBody } from '../middleware/validate';
 import { recordAuditEvent } from '../services/audit.service';
-import { assertExamEditableBeforeStart } from '../services/exam.service';
+import { assertExamEditableBeforeStart, finalizeExpiredAttempts } from '../services/exam.service';
 
 const createCandidateSchema = z.object({
   email: z.string().email().transform((v) => v.trim().toLowerCase()),
@@ -440,6 +440,7 @@ adminRouter.get('/exams/:examId/attempts', validateUuidParams('examId'), async (
     throw new AppError(404, 'EXAM_NOT_FOUND', 'Examination not found');
   }
 
+  await finalizeExpiredAttempts({ examinationId: examId });
   const attempts = await prisma.attempt.findMany({
     where: { examinationId: examId },
     orderBy: { startedAt: 'desc' },
@@ -459,10 +460,11 @@ adminRouter.get('/exams/:examId/attempts', validateUuidParams('examId'), async (
 
 adminRouter.get('/attempts/:attemptId', validateUuidParams('attemptId'), async (req, res) => {
   const attemptId = getUuidParam(req, 'attemptId');
+  await finalizeExpiredAttempts();
   const attempt = await prisma.attempt.findUnique({
     where: { id: attemptId },
     include: {
-      examination: true,
+      examination: { include: { _count: { select: { questions: true } } } },
       candidate: { select: { id: true, email: true, name: true } },
       responses: {
         include: {
@@ -577,7 +579,9 @@ adminRouter.post(
         candidateId: updated.candidateId
       },
       eventData: {
-        reviewStatus: updated.reviewStatus
+        previousReviewStatus: existing.reviewStatus,
+        reviewStatus: updated.reviewStatus,
+        reviewNotes: updated.reviewNotes
       }
     });
 
@@ -644,7 +648,8 @@ adminRouter.post(
       },
       eventData: {
         status: updated.status,
-        decision: updated.decision ?? null
+        decision: updated.decision ?? null,
+        decisionReason: updated.decisionReason ?? null
       }
     });
 

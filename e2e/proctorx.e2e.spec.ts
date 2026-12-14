@@ -81,7 +81,7 @@ async function signIn(page: import('@playwright/test').Page, email: string, pass
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
+test.describe('ProctorX in a real browser', () => {
   test.beforeEach(async () => {
     await resetAndSeedTestDb();
   });
@@ -100,7 +100,7 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
 
     // Candidate signs in
     await signIn(page, CAND_CREDS.email, CAND_CREDS.password);
-    await expect(page.getByRole('heading', { name: 'My Assigned Examinations' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
 
     // Session cookie is httpOnly and NOT stored in localStorage/sessionStorage
     const cookies = await context.cookies();
@@ -116,11 +116,11 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
 
     // Reload preserves authenticated session via /api/auth/me
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'My Assigned Examinations' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
 
     // Candidate cannot access admin UI or admin API
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'Permission Denied' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This page is not for your account' })).toBeVisible();
 
     const adminApiStatus = await page.evaluate(async () => {
       const r = await fetch('/api/admin/dashboard', { credentials: 'include' });
@@ -130,13 +130,13 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
 
     // Sign out clears session
     await page.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page.getByRole('heading', { name: 'ProctorX Sign In' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
     // Admin signs in and is blocked from candidate routes/API
     await signIn(page, ADMIN_CREDS.email, ADMIN_CREDS.password);
-    await expect(page.getByRole('heading', { name: 'Administration Dashboard' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
     await page.goto('/candidate');
-    await expect(page.getByRole('heading', { name: 'Permission Denied' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This page is not for your account' })).toBeVisible();
 
     const candApiStatus = await page.evaluate(async () => {
       const r = await fetch('/api/candidate/exams', { credentials: 'include' });
@@ -149,7 +149,7 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
       data: { revokedAt: new Date() }
     });
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'ProctorX Sign In' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   });
 
   test('blocks pre-start question exposure in DOM, network, cache, and storage; enforces expired window', async ({
@@ -229,8 +229,8 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
     await expect(page.getByText('Expired Window Exam')).toBeVisible();
 
     // Open upcoming exam metadata
-    await page.getByRole('link', { name: 'View Instructions' }).click();
-    await expect(page.getByRole('heading', { name: 'Examination Not Yet Started' })).toBeVisible();
+    await page.getByRole('link', { name: 'Read the instructions' }).click();
+    await expect(page.getByRole('heading', { name: /^Starts in/ })).toBeVisible();
 
     // No /questions or /start call was made, no-store headers present, and secret text is absent everywhere
     expect(apiResponses.some((r) => r.url.includes('/questions'))).toBe(false);
@@ -266,7 +266,7 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
 
     // Expired exam state
     await page.goto(`/candidate/exams/${expiredExam.id}`);
-    await expect(page.getByRole('heading', { name: 'Examination Window Closed' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This exam is closed' })).toBeVisible();
   });
 
   test('full end-to-end admin setup -> candidate exam/save/retry/integrity/submit/appeal -> admin score/review/audit workflow', async ({
@@ -274,59 +274,49 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
   }) => {
     // 1. Admin creates candidate, exam, 2 MCQs, assigns Candidate 1, publishes
     await signIn(page, ADMIN_CREDS.email, ADMIN_CREDS.password);
-    await expect(page.getByRole('heading', { name: 'Administration Dashboard' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 
-    // Admin creates a second candidate via UI
+    await page.getByRole('link', { name: 'Candidates', exact: true }).click();
     await page.getByLabel('Full name').fill('E2E Created Candidate');
-    await page.getByLabel('Email').fill('candidate2@proctorx.local');
-    await page.getByLabel('Initial password').fill('Candidate2Pass123!');
-    await page.getByRole('button', { name: 'Create Candidate' }).click();
-    await expect(page.getByText('Created candidate account for candidate2@proctorx.local.')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Email' }).fill('candidate2@proctorx.local');
+    await page.getByLabel('First password').fill('Candidate2Pass123!');
+    await page.getByRole('button', { name: 'Add candidate' }).click();
+    await expect(page.getByText(/can now sign in with candidate2@proctorx.local/)).toBeVisible();
 
-    // Create exam starting 2 minutes ago (active window)
-    await page.getByRole('link', { name: 'Examinations', exact: true }).click();
+    // Create an exam that is already inside its window
+    await page.getByRole('link', { name: 'Exams', exact: true }).click();
+    await page.getByRole('link', { name: 'Create an exam' }).click();
     const startLocal = (() => {
       const d = new Date(Date.now() - 2 * 60_000);
       const pad = (n: number) => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     })();
+    await page.getByLabel('Exam name').fill('E2E Live Security Assessment');
+    await page.getByLabel('Short description').fill('Full browser integration test');
+    await page.getByLabel('Start date and time').fill(startLocal);
+    await page.getByLabel('Length in minutes').fill('45');
+    await page.getByLabel('Instructions for candidates').fill('Answer all questions carefully.');
+    await page.getByRole('button', { name: 'Save and add questions' }).click();
+    await expect(page.getByRole('heading', { name: 'E2E Live Security Assessment' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Publish exam' })).toBeDisabled();
 
-    await page.getByLabel('Title').fill('E2E Live Security Assessment');
-    await page.getByLabel(/^Start time/i).fill(startLocal);
-    await page.getByLabel('Description').fill('Full browser integration test');
-    await page.getByLabel('Duration (minutes)').fill('45');
-    await page.getByLabel(/Candidate instructions/i).fill('Answer all questions carefully.');
-    await page.getByRole('button', { name: 'Create Examination' }).click();
-    await expect(page.getByText('Created examination "E2E Live Security Assessment".')).toBeVisible();
+    const addQuestion = async (prompt: string, a: string, b: string, correct: 'A' | 'B') => {
+      await page.getByLabel('Question', { exact: true }).fill(prompt);
+      await page.getByLabel('Answer A', { exact: true }).fill(a);
+      await page.getByLabel('Answer B', { exact: true }).fill(b);
+      await page.getByLabel(`Answer ${correct} is correct`).check({ force: true });
+      await page.getByLabel('Marks').fill('5');
+      await page.getByRole('button', { name: 'Add question' }).click();
+      await expect(page.getByRole('heading', { name: prompt })).toBeVisible();
+    };
+    await addQuestion('Which header prevents caching of exam questions?', 'ETag', 'Cache-Control: no-store', 'B');
+    await addQuestion('Which HTTP status rejects unauthorized role access?', '403 Forbidden', '200 OK', 'A');
 
-    await page.getByRole('link', { name: 'Manage & Attempts' }).first().click();
-
-    // Add Question 1
-    await page.getByLabel('Question prompt').fill('Which header prevents caching of exam questions?');
-    await page.getByLabel('Option 1').fill('ETag');
-    await page.getByLabel('Option 2').fill('Cache-Control: no-store');
-    await page.getByLabel('Correct option').selectOption('1');
-    await page.getByLabel('Marks').fill('5');
-    await page.getByRole('button', { name: 'Add Question' }).click();
-    await expect(page.getByText('Question added.')).toBeVisible();
-
-    // Add Question 2
-    await page.getByLabel('Question prompt').fill('Which HTTP status rejects unauthorized role access?');
-    await page.getByLabel('Option 1').fill('403 Forbidden');
-    await page.getByLabel('Option 2').fill('200 OK');
-    await page.getByLabel('Correct option').selectOption('0');
-    await page.getByLabel('Marks').fill('5');
-    await page.getByRole('button', { name: 'Add Question' }).click();
-    await expect(page.getByText('Q2 (5 marks)')).toBeVisible();
-
-    // Assign Candidate 1 & publish
-    await page.getByLabel(/Synthetic Candidate One/i).check();
-    await page.getByRole('button', { name: 'Assign Selected Candidates' }).click();
-    await expect(page.getByText(/Assigned 1 new candidate/)).toBeVisible();
-
-    await page.getByLabel('Published').check();
-    await page.getByRole('button', { name: 'Save Configuration' }).click();
-    await expect(page.getByText('Examination updated.')).toBeVisible();
+    await page.getByLabel(/Synthetic Candidate One/).check();
+    await page.getByRole('button', { name: 'Add to exam' }).click();
+    await expect(page.getByText('1 candidate added to this exam.')).toBeVisible();
+    await page.getByRole('button', { name: 'Publish exam' }).click();
+    await expect(page.getByText('The exam is published.')).toBeVisible();
 
     // Sign out admin
     await page.getByRole('button', { name: 'Sign out' }).click();
@@ -334,8 +324,8 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
     // 2. Candidate 1 signs in, starts exam, tests save recovery, persistence, integrity events & submission
     await signIn(page, CAND_CREDS.email, CAND_CREDS.password);
     await expect(page.getByText('E2E Live Security Assessment')).toBeVisible();
-    await page.getByRole('link', { name: 'Open & Start Exam' }).click();
-    await expect(page.getByRole('heading', { name: 'Ready to Start' })).toBeVisible();
+    await page.getByRole('link', { name: 'Go to exam' }).click();
+    await expect(page.getByRole('heading', { name: 'You can start now' })).toBeVisible();
 
     // Capture /questions response to verify no correctOptionIndex or score leaked
     let questionsResponseBody = '';
@@ -347,22 +337,22 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
       }
     });
 
-    await page.getByRole('button', { name: 'Start Examination' }).click();
+    await page.getByRole('button', { name: 'Start exam' }).click();
     await expect(page.getByText('Which header prevents caching of exam questions?')).toBeVisible();
     expect(questionsCacheControl).toContain('no-store');
     expect(questionsResponseBody).not.toContain('correctOptionIndex');
     expect(questionsResponseBody).not.toContain('"score"');
 
     // Answer Q1 -> verify save indicator
-    await page.getByLabel('Cache-Control: no-store').check();
-    await expect(page.getByText(/Saved at/i)).toBeVisible();
+    await page.getByText('Cache-Control: no-store').click();
+    await expect(page.getByText(/Answer saved at/)).toBeVisible();
 
     // Reload page -> verify attempt resumes and Q1 answer persisted in PostgreSQL
     await page.reload();
     await expect(page.getByLabel('Cache-Control: no-store')).toBeChecked();
 
     // Navigate to Q2, simulate one 500 error on save, confirm UI shows error + Retry, then succeed
-    await page.getByRole('button', { name: 'Next Question' }).click();
+    await page.getByRole('button', { name: 'Next question' }).click();
     await expect(page.getByText('Which HTTP status rejects unauthorized role access?')).toBeVisible();
 
     await page.route('**/api/candidate/attempts/*/responses', async (route) => {
@@ -372,22 +362,40 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
         body: JSON.stringify({ error: { code: 'TRANSIENT_ERROR', message: 'Simulated save failure' } })
       });
     });
-    await page.getByLabel('403 Forbidden').check();
+    await page.getByText('403 Forbidden').click();
     await expect(page.getByRole('alert')).toContainText('Simulated save failure');
     await page.unroute('**/api/candidate/attempts/*/responses');
-    await page.getByRole('button', { name: 'Retry Save' }).click();
-    await expect(page.getByText(/Saved at/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Save again' }).click();
+    await expect(page.getByText(/Answer saved at/)).toBeVisible();
 
-    // Trigger 3 browser focus losses -> generates integrity flag without disqualifying candidate
-    for (let i = 0; i < 3; i++) {
-      const eventPromise = page.waitForResponse(
-        (res) => res.url().includes('/integrity-events') && res.request().method() === 'POST'
+    // One tab switch fires blur AND visibilitychange but must count once; three absences raise one review
+    const leaveAndReturn = async () => {
+      const back = page.waitForResponse(
+        (res) => res.url().includes('/integrity-events') && (res.request().postData() ?? '').includes('FOCUS_REGAIN')
       );
       await page.evaluate(() => {
+        const setVisibility = (value: string) => {
+          Object.defineProperty(document, 'visibilityState', { value, configurable: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
         window.dispatchEvent(new Event('blur'));
+        setVisibility('hidden');
+        setVisibility('visible');
+        window.dispatchEvent(new Event('focus'));
       });
-      await eventPromise;
-    }
+      await back;
+    };
+    const awayEvents = () =>
+      prisma.integrityEvent.count({ where: { eventType: { in: ['FOCUS_LOSS', 'TAB_SWITCH'] } } });
+    expect(await awayEvents()).toBe(0); // the refresh above is not an absence
+    await leaveAndReturn();
+    await page.goto('/candidate'); // leaving the exam page and reopening it is one absence
+    await page.getByRole('link', { name: 'Continue exam' }).click();
+    await expect(page.getByText(/You left the exam page/)).toBeVisible();
+    await expect.poll(awayEvents).toBe(2);
+    expect(await prisma.integrityFlag.count()).toBe(0);
+    await leaveAndReturn();
+    await expect.poll(() => prisma.integrityFlag.count()).toBe(1);
 
     // Verify duplicate clientEventId retry does not inflate event count
     const attemptPath = page.url();
@@ -416,11 +424,11 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
     expect(attemptPath).toContain('/candidate/exams/');
 
     // Submit via native dialog
-    await page.getByRole('button', { name: 'Submit Examination' }).click();
-    await expect(page.getByRole('heading', { name: 'Submit Examination?' })).toBeVisible();
-    await page.getByRole('button', { name: 'Confirm Submit' }).click();
+    await page.getByRole('button', { name: 'Finish exam' }).click();
+    await expect(page.getByRole('heading', { name: 'Hand in your exam?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Yes, hand it in' }).click();
 
-    await expect(page.getByRole('heading', { name: 'Examination Submitted' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your exam is handed in' })).toBeVisible();
     // Candidate never sees scores or correct answers
     const submittedText = await page.locator('main').innerText();
     expect(submittedText).not.toMatch(/10\s*\/\s*10/);
@@ -435,45 +443,39 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
     }, attemptId);
     expect(dupSubmitStatus).toBe(409);
 
-    // Candidate views integrity flag and submits appeal
-    await page.getByRole('link', { name: 'View Integrity Flags & Appeals' }).click();
-    await expect(page.getByText('REPEATED_FOCUS_OR_TAB_SWITCH')).toBeVisible();
-    await page
-      .getByLabel(/Submit an appeal explaining the circumstances/i)
-      .fill('My OS battery alert caused brief focus shifts.');
-    await page.getByRole('button', { name: 'Submit Appeal' }).click();
-    await expect(page.getByText('Your appeal has been submitted for administrator review.')).toBeVisible();
-
+    // Candidate sees the review request and appeals
+    await page.getByRole('link', { name: 'Reviews and appeals' }).first().click();
+    await expect(page.getByText(/Left the exam window several times/)).toBeVisible();
+    await page.getByLabel('Tell us what happened').fill('My OS battery alert caused brief focus shifts.');
+    await page.getByRole('button', { name: 'Send my appeal' }).click();
+    await expect(page.getByText('You sent an appeal')).toBeVisible();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
-    // 3. Admin inspects attempt score (10 / 10), reviews flag, resolves appeal, and verifies audit chain
+    // 3. Admin sees marks, reviews the flag, answers the appeal, and checks the audit trail
     await signIn(page, ADMIN_CREDS.email, ADMIN_CREDS.password);
-    await page.getByRole('link', { name: 'Examinations', exact: true }).click();
-    await page.getByRole('link', { name: 'Manage & Attempts' }).first().click();
-    await expect(page.getByText('10 / 10')).toBeVisible();
+    await expect(page.getByText('1 review needs a decision')).toBeVisible();
+    await expect(page.getByText('1 appeal needs an answer')).toBeVisible();
+    await page.getByRole('link', { name: 'Exams', exact: true }).click();
+    await page.getByRole('link', { name: 'E2E Live Security Assessment' }).click();
+    await expect(page.getByText('10 of 10')).toBeVisible();
+    await page.getByRole('link', { name: /Open Synthetic Candidate One/ }).click();
+    await expect(page.getByText('10 of 10')).toBeVisible();
+    await expect(page.getByText('Finished the exam')).toBeVisible();
 
-    await page.getByRole('link', { name: 'View Attempt' }).click();
-    await expect(page.getByRole('heading', { name: /Attempt Review: Synthetic Candidate One/i })).toBeVisible();
-    await expect(page.getByText('10 / 10')).toBeVisible();
-    await expect(page.getByText('EXAM_SUBMITTED')).toBeVisible();
+    await page.getByRole('link', { name: 'Reviews', exact: true }).click();
+    await page.getByRole('link', { name: 'Synthetic Candidate One' }).click();
+    await page.getByLabel('No problem found').check();
+    await page.getByLabel('Why?').fill('Battery warning explanation verified.');
+    await page.getByRole('button', { name: 'Save decision' }).click();
+    await expect(page.getByText(/original record has not been changed/)).toBeVisible();
+    await page.getByLabel('Accept the appeal', { exact: true }).check();
+    await page.getByLabel('What should we tell the candidate?').fill('Explanation accepted after timeline review.');
+    await page.getByRole('button', { name: 'Send final answer' }).click();
+    await expect(page.getByText(/This answer is final/)).toBeVisible();
 
-    // Review integrity flag & resolve appeal
-    await page.getByRole('link', { name: 'Integrity & Appeals' }).click();
-    await page.getByRole('button', { name: /Inspect Evidence & Review/i }).click();
-    await page.getByLabel('Review reason / notes').fill('Battery warning explanation verified.');
-    await page.getByRole('button', { name: 'Save Review Decision' }).click();
-    await expect(page.getByText(/Flag review decision recorded/i)).toBeVisible();
-
-    await page.getByRole('tab', { name: /Candidate Appeals/i }).click();
-    await page.getByLabel('Decision reason').fill('Explanation accepted after event timeline review.');
-    await page.getByRole('button', { name: 'Resolve Appeal' }).click();
-    await expect(page.getByText('Appeal resolved and decision recorded.')).toBeVisible();
-    await expect(page.getByText(/Resolved Decision:/i)).toBeVisible();
-
-    // Verify dashboard metrics and audit chain integrity
-    await page.getByRole('link', { name: 'Dashboard & Users' }).click();
-    await page.getByRole('button', { name: 'Verify Audit Chain' }).click();
-    await expect(page.getByText(/Chain intact:/i)).toBeVisible();
+    await page.getByRole('link', { name: 'Audit trail' }).click();
+    await page.getByRole('button', { name: 'Check the whole trail' }).click();
+    await expect(page.getByText(/All \d+ records match/)).toBeVisible();
 
     // 404 unknown exam handling
     await page.goto('/admin/exams/00000000-0000-0000-0000-000000000000');
@@ -514,8 +516,8 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
     });
 
     await signIn(page, CAND_CREDS.email, CAND_CREDS.password);
-    await page.getByRole('link', { name: 'Open & Start Exam' }).click();
-    await page.getByRole('button', { name: 'Start Examination' }).click();
+    await page.getByRole('link', { name: 'Go to exam' }).click();
+    await page.getByRole('button', { name: 'Start exam' }).click();
     await expect(page.getByText('Deadline check question?')).toBeVisible();
 
     // Expire exam and attempt on the server while browser still has the question open
@@ -530,9 +532,12 @@ test.describe('ProctorX Phase 4 Live Browser E2E & Security Validation', () => {
       data: { expiresAt: pastExpiry }
     });
 
-    // Candidate attempts to save an answer -> backend rejects with 403 EXAM_EXPIRED and UI transitions to expired state
-    await page.getByLabel('Option 1').check();
-    await expect(page.getByRole('heading', { name: 'Examination Window Closed' })).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('Examination deadline has passed');
+    // Candidate attempts to save an answer -> backend rejects with 403 EXAM_EXPIRED
+    await page.getByText('Option 1').click();
+    // The late answer is refused, and what was saved before the deadline is handed in and marked.
+    await expect(page.getByRole('heading', { name: 'Your exam is handed in' })).toBeVisible();
+    await expect(page.getByText(/Time ran out/)).toBeVisible();
+    const closed = await prisma.attempt.findFirstOrThrow({ where: { examinationId: exam.id } });
+    expect(closed).toMatchObject({ status: 'SUBMITTED', score: 0, maxScore: 2 });
   });
 });

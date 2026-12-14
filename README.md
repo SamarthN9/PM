@@ -1,84 +1,77 @@
 # ProctorX
 
-Remote examination platform with server-controlled question delivery, deterministic integrity monitoring, administrator review, candidate appeals, and a tamper-evident audit trail.
+Online certification exams where the questions stay on the server until the start time, a person reviews anything unusual, and candidates can appeal.
 
-**Current status:** Phases 1–4 verified; Phase 5 production configuration & academic deliverables ready (live Render deployment awaiting Render login, GitHub remote, and plan approval).
+Software Engineering & Project Management, Case Study 10.
 
-## Prerequisites
+## Case study checklist
 
-- Node.js 20+ (verified on Node.js 26.8.2)
-- PostgreSQL 17
+### Deliverables
 
-## Local Backend Setup
+| Deliverable | Document |
+| --- | --- |
+| Function point estimation report | [docs/1-function-point-report.md](./docs/1-function-point-report.md) |
+| Software requirements specification | [docs/2-srs.md](./docs/2-srs.md) |
+| Design pack | [docs/3-design-pack.md](./docs/3-design-pack.md) |
+| Security test plan | [docs/4-security-test-plan.md](./docs/4-security-test-plan.md) |
+| Accuracy evaluation plan | [docs/5-accuracy-evaluation-plan.md](./docs/5-accuracy-evaluation-plan.md) |
+| Risk register and ethics note | [docs/6-risk-register-and-ethics.md](./docs/6-risk-register-and-ethics.md) |
 
-1. Create local development and test databases:
-   ```bash
-   createdb proctorx_dev
-   createdb proctorx_test
-   ```
-2. Copy the environment template and set your local PostgreSQL connection strings (never commit `.env`):
-   ```bash
-   cp .env.example .env
-   ```
-3. Install dependencies and generate the Prisma client:
-   ```bash
-   npm install
-   npm run prisma:generate
-   ```
-4. Apply database migrations to both development and test databases:
-   ```bash
-   npm run prisma:migrate
-   DATABASE_URL="postgresql://<user>@localhost:5432/proctorx_test?schema=public" npm run prisma:migrate:deploy
-   ```
-5. Seed synthetic local development accounts and default integrity rule config:
-   ```bash
-   npm run db:seed
-   ```
+### Requirements
 
-## Local Frontend Setup
+| The case study asks for | Where it is met |
+| --- | --- |
+| Stream questions just in time | `src/services/exam.service.ts`; proof in the [design pack](./docs/3-design-pack.md#1-just-in-time-question-delivery) |
+| Re-test the original cache attack | SEC-01 and SEC-02; `e2e/proctorx.e2e.spec.ts` |
+| Flag behaviour without accusing | `src/services/integrity.service.ts`; [SRS 5.2](./docs/2-srs.md) |
+| Tamper-evident audit trail | `src/services/audit.service.ts`; `tests/audit-chain.test.ts` |
+| State which error the system avoids, with justification | [SRS 5.2, AR-03](./docs/2-srs.md) |
+| Thresholds of 2% and 5% | [SRS 5.1](./docs/2-srs.md). **Not yet shown to be met:** this needs the trial in the [evaluation plan](./docs/5-accuracy-evaluation-plan.md) |
+| Appeal process as a requirement | [SRS 5.4](./docs/2-srs.md) |
+| UFP, VAF, AFP, KLOC, COCOMO | 318, 1.08, 343.44, 18.20, 77.35 person-months |
+| Why FP before code, and not LOC | [Estimation report, section 5](./docs/1-function-point-report.md) |
+| Is a 12% security budget enough? | [Estimation report, section 6](./docs/1-function-point-report.md) |
+| Shift-left checks and manual testing | [Security test plan, sections 4 and 5](./docs/4-security-test-plan.md); `.github/workflows/ci.yml` |
+| Reputational risk scored beside technical risk | [Risk register](./docs/6-risk-register-and-ethics.md) |
 
-1. Copy the frontend environment template (defaults to `/api` via Vite dev proxy):
-   ```bash
-   cp frontend/.env.example frontend/.env
-   ```
-2. Install frontend dependencies:
-   ```bash
-   cd frontend && npm install
-   ```
-3. Run frontend development server (port `5173`), typecheck, build, and tests:
-   ```bash
-   npm run dev
-   npm run typecheck
-   npm run build
-   npm test
-   ```
+## Run it
 
-## Synthetic Development Credentials
+You need Node.js 22 or newer and PostgreSQL 17.
 
-The seed script creates clearly synthetic local-only accounts (`prisma/seed.ts`):
+```bash
+createdb proctorx_dev && createdb proctorx_test
+cp .env.example .env            # then set your database address
+npm install && npm run prisma:generate && npm run prisma:migrate
+npm run db:seed                 # accounts and two practice exams
+npm run dev                     # API on port 4000
+```
 
-- **Admin:** `admin@proctorx.local` / `AdminDevPass123!`
-- **Candidate 1:** `candidate1@proctorx.local` / `CandidateDevPass123!`
-- **Candidate 2:** `candidate2@proctorx.local` / `CandidateDevPass123!`
+In a second terminal:
 
-> **Security notice:** Replace or remove all seeded credentials before using any non-local environment.
+```bash
+cd frontend && npm install && npm run dev
+```
 
-## Running & Testing (Backend)
+Open http://localhost:5173.
 
-- Start development server: `npm run dev`
-- Type check: `npm run typecheck`
-- Production build: `npm run build`
-- Combined production build (backend + frontend): `npm run build:all`
-- Production initial admin bootstrap (env-driven, only if no admin exists): `npm run db:bootstrap-admin`
-- Start built server: `npm start`
-- Run backend test suite: `npm test`
-- Run live browser E2E suite (Playwright + Chromium against test DB): `npm run test:e2e`
+| Account (development only) | Password |
+| --- | --- |
+| `admin@proctorx.local` | `AdminDevPass123!` |
+| `candidate1@proctorx.local` | `CandidateDevPass123!` |
+| `candidate2@proctorx.local` | `CandidateDevPass123!` |
 
-## Documentation & Deliverables
+The seed adds one exam that is open now and one that starts in 20 minutes. Run it again later for fresh ones.
 
-- Product Requirements: [docs/CORE_PRD.md](./docs/CORE_PRD.md)
-- Software Requirements Specification (SRS): [docs/SRS.md](./docs/SRS.md)
-- Technical Reference & Design Pack (Sequence, Deployment, Rollback): [docs/TRD.md](./docs/TRD.md)
-- Security Test Plan & Accuracy Evaluation Plan: [docs/testing.md](./docs/testing.md)
-- Project Report, FP/COCOMO Estimation, Risk Register & Ethics Note: [docs/report.md](./docs/report.md)
-- Implementation Status: [docs/updateme.md](./docs/updateme.md)
+## Test it
+
+```bash
+DATABASE_URL="postgresql://<user>@localhost:5432/proctorx_test?schema=public" npm run prisma:migrate:deploy
+npm run build:all
+npm test                        # API and security, real database
+(cd frontend && npm test)       # interface
+npm run test:e2e                # whole system in a real browser
+```
+
+## Deploy it
+
+`render.yaml` describes one web service and one PostgreSQL database. After the first deploy, create the first administrator with `npm run db:bootstrap-admin`, using `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`. The development seed refuses to run in production. Rollback steps are in the [design pack](./docs/3-design-pack.md#3-data-protection-and-recovery).

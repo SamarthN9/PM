@@ -1,216 +1,115 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ApiClientError } from '../../api/client';
+import React, { useState } from 'react';
 import { candidateApi } from '../../api/proctorx';
-import { AlertBanner } from '../../components/AlertBanner';
-import { StatusBadge } from '../../components/StatusBadge';
-import type { CandidateAppeal, CandidateFlag } from '../../types/api';
+import { Field, Loading, Notice, PageHead, StatusTag } from '../../components/ui';
+import { flagTitle, formatDateTime } from '../../lib/format';
+import { errorText, useLiveData } from '../../lib/hooks';
+import type { CandidateFlag } from '../../types/api';
 
-export function CandidateAppealsPage() {
-  const [flags, setFlags] = useState<CandidateFlag[]>([]);
-  const [appeals, setAppeals] = useState<CandidateAppeal[]>([]);
-  const [loading, setLoading] = useState(true);
+function AppealForm({ flagId, onSent }: { flagId: string; onSent: () => Promise<void> }) {
+  const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [submittingFlagId, setSubmittingFlagId] = useState<string | null>(null);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [flagsRes, appealsRes] = await Promise.all([
-        candidateApi.listFlags(),
-        candidateApi.listAppeals()
-      ]);
-      setFlags(flagsRes.flags);
-      setAppeals(appealsRes.appeals);
-    } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to load flags and appeals.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
-
-  const handleSubmitAppeal = async (e: React.FormEvent, flagId: string) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const reason = (reasons[flagId] ?? '').trim();
-    if (reason.length < 5) {
-      setError('Please provide an explanation of at least 5 characters for your appeal.');
+    if (reason.trim().length < 5) {
+      setError('Please write a few words about what happened.');
       return;
     }
-
-    setSubmittingFlagId(flagId);
+    setBusy(true);
     setError(null);
-    setSuccess(null);
     try {
-      await candidateApi.createAppeal(flagId, reason);
-      setSuccess('Your appeal has been submitted for administrator review.');
-      setReasons((prev) => ({ ...prev, [flagId]: '' }));
-      await loadData();
+      await candidateApi.createAppeal(flagId, reason.trim());
+      await onSent();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to submit appeal.');
+      setError(errorText(err, 'Your appeal was not sent. Please try again.'));
     } finally {
-      setSubmittingFlagId(null);
+      setBusy(false);
     }
   };
 
   return (
-    <div>
-      <div className="page-header hero-panel">
+    <form className="stack" onSubmit={submit} noValidate>
+      <Field
+        label="Tell us what happened"
+        hint="For example: a family member came in, or a message appeared on the screen."
+        error={error}
+      >
+        <textarea rows={4} maxLength={3000} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <button type="submit" className="btn" disabled={busy}>
+        {busy ? 'Sending…' : 'Send my appeal'}
+      </button>
+    </form>
+  );
+}
+
+function FlagCase({ flag, onSent }: { flag: CandidateFlag; onSent: () => Promise<void> }) {
+  const reviewed = flag.reviewStatus !== 'PENDING';
+  const { appeal } = flag;
+  return (
+    <article className="case">
+      <header>
         <div>
-          <span className="spatial-eyebrow">Human Review &amp; Appeals</span>
-          <h1>Integrity Flags &amp; Appeals</h1>
-          <p className="subtitle">
-            A flag requires human review and does not automatically disqualify you.
+          <h2>{flag.examination.title}</h2>
+          <p>
+            {flagTitle(flag.ruleCode)}, {formatDateTime(flag.triggeredAt)}
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={loadData} disabled={loading}>
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
-      </div>
+        <StatusTag status={appeal?.decision ?? (appeal?.status === 'UNDER_REVIEW' ? 'UNDER_REVIEW' : flag.reviewStatus)} />
+      </header>
 
-      {error && (
-        <AlertBanner variant="error" role="alert">
-          {error}
-        </AlertBanner>
-      )}
-      {success && (
-        <AlertBanner variant="success" role="status">
-          {success}
-        </AlertBanner>
-      )}
+      <ol className="progress">
+        <li className="done">Activity noted</li>
+        <li className={reviewed ? 'done' : ''}>
+          {reviewed ? 'A person has reviewed it' : 'A person will review it'}
+        </li>
+        <li className={appeal ? 'done' : ''}>{appeal ? 'You sent an appeal' : 'You can appeal'}</li>
+        <li className={appeal?.decision ? 'done' : ''}>{appeal?.decision ? 'Appeal decided' : 'Written decision'}</li>
+      </ol>
 
-      {loading && flags.length === 0 && appeals.length === 0 ? (
-        <div className="card" role="status">
-          Loading integrity flags and appeals...
-        </div>
+      {appeal ? (
+        <dl className="facts facts-wide">
+          <div>
+            <dt>What you told us</dt>
+            <dd className="prewrap">{appeal.reason}</dd>
+          </div>
+          <div>
+            <dt>Our answer</dt>
+            <dd className="prewrap">
+              {appeal.decision && appeal.decidedAt
+                ? `${appeal.decision === 'APPROVED' ? 'We accept your appeal.' : 'We did not accept your appeal.'} ${appeal.decisionReason ?? ''}`
+                : 'Your appeal has been sent. A person will read it and write back to you here.'}
+            </dd>
+          </div>
+        </dl>
       ) : (
-        <>
-          <section aria-labelledby="flags-heading" className="card">
-            <div className="card-header">
-              <h2 id="flags-heading" style={{ margin: 0 }}>
-                Integrity Flags
-              </h2>
-              <span className="mono">{flags.length} total</span>
-            </div>
-            {flags.length === 0 ? (
-              <p className="subtitle">No integrity flags are associated with your attempts.</p>
-            ) : (
-              flags.map((flag) => (
-                <div key={flag.id} className="item-panel">
-                  <div className="page-header" style={{ marginBottom: '0.5rem' }}>
-                    <div>
-                      <strong>{flag.examination.title}</strong>
-                      <div className="field-hint">
-                        <span className="mono">{flag.ruleCode}</span> &middot;{' '}
-                        {new Date(flag.triggeredAt).toLocaleString()}
-                      </div>
-                    </div>
-                    <StatusBadge status={flag.reviewStatus} />
-                  </div>
-                  <p style={{ margin: '0 0 0.85rem' }}>{flag.reason}</p>
-
-                  {flag.appeal ? (
-                    <AlertBanner variant="info">
-                      <div style={{ marginBottom: '0.35rem' }}>
-                        <strong>Appeal:</strong> <StatusBadge status={flag.appeal.status} />
-                      </div>
-                      <p style={{ margin: '0 0 0.25rem' }}>{flag.appeal.reason}</p>
-                      {flag.appeal.decision && (
-                        <p style={{ margin: 0 }}>
-                          <strong>Decision:</strong> <StatusBadge status={flag.appeal.decision} />{' '}
-                          {flag.appeal.decisionReason ? `— ${flag.appeal.decisionReason}` : ''}
-                        </p>
-                      )}
-                    </AlertBanner>
-                  ) : (
-                    <form
-                      className="form-stack"
-                      onSubmit={(e) => handleSubmitAppeal(e, flag.id)}
-                      noValidate
-                    >
-                      <div className="field">
-                        <label htmlFor={`appeal-reason-${flag.id}`}>
-                          Submit an appeal explaining the circumstances
-                        </label>
-                        <textarea
-                          id={`appeal-reason-${flag.id}`}
-                          value={reasons[flag.id] ?? ''}
-                          minLength={5}
-                          required
-                          onChange={(e) =>
-                            setReasons((prev) => ({ ...prev, [flag.id]: e.target.value }))
-                          }
-                        />
-                      </div>
-                      <div>
-                        <button
-                          type="submit"
-                          className="btn"
-                          disabled={submittingFlagId === flag.id}
-                        >
-                          {submittingFlagId === flag.id ? 'Submitting...' : 'Submit Appeal'}
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </div>
-              ))
-            )}
-          </section>
-
-          <section className="card">
-            <h2 id="appeals-history-heading">Appeal History</h2>
-            {appeals.length === 0 ? (
-              <p className="subtitle">No appeals submitted yet.</p>
-            ) : (
-              <div
-                className="table-wrapper"
-                tabIndex={0}
-                role="region"
-                aria-labelledby="appeals-history-heading"
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Examination</th>
-                      <th scope="col">Reason</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Decision</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {appeals.map((appeal) => (
-                      <tr key={appeal.id}>
-                        <th scope="row">{appeal.integrityFlag.examination.title}</th>
-                        <td data-label="Reason">{appeal.reason}</td>
-                        <td data-label="Status">
-                          <StatusBadge status={appeal.status} />
-                        </td>
-                        <td data-label="Decision">
-                          {appeal.decision ? (
-                            <>
-                              <StatusBadge status={appeal.decision} />{' '}
-                              <span>{appeal.decisionReason}</span>
-                            </>
-                          ) : (
-                            <span className="field-hint">Awaiting decision</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        </>
+        <AppealForm flagId={flag.id} onSent={onSent} />
       )}
+    </article>
+  );
+}
+
+export function CandidateAppealsPage() {
+  const { data, error, reload } = useLiveData(candidateApi.listFlags);
+  if (!data && !error) return <Loading>Loading your reviews…</Loading>;
+
+  return (
+    <div className="page page-read">
+      <PageHead
+        title="Reviews and appeals"
+        intro="Sometimes we ask a person to look at what happened during an exam. This does not mean you did anything wrong, and it never changes your result by itself."
+      />
+      {error && <Notice tone="error">{error}</Notice>}
+      {data?.flags.length === 0 && (
+        <section className="empty">
+          <h2>Nothing to review</h2>
+          <p>If that changes, you will see it here and can tell us your side.</p>
+        </section>
+      )}
+      {data?.flags.map((flag) => (
+        <FlagCase key={flag.id} flag={flag} onSent={reload} />
+      ))}
     </div>
   );
 }

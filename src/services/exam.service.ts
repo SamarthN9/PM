@@ -2,6 +2,7 @@ import { AttemptStatus, IntegrityEventType, Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma';
 import { AppError } from '../lib/errors';
 import { appendAuditRecordInTx, recordAuditEvent } from './audit.service';
+import { recordAndEvaluateIntegrityEvent } from './integrity.service';
 
 export type CandidateExamStatus =
   | 'UPCOMING'
@@ -38,6 +39,58 @@ export function deriveCandidateExamStatus(params: {
     return 'IN_PROGRESS';
   }
   return 'AVAILABLE_TO_START';
+}
+
+async function scoreAttemptInTx(tx: Prisma.TransactionClient, attempt: { id: string; examinationId: string }) {
+  const [questions, responses] = await Promise.all([
+    tx.question.findMany({ where: { examinationId: attempt.examinationId } }),
+    tx.response.findMany({ where: { attemptId: attempt.id } })
+  ]);
+  const selectedByQuestion = new Map(responses.map((r) => [r.questionId, r.selectedOptionIndex]));
+
+  let score = 0;
+  let maxScore = 0;
+  for (const q of questions) {
+    maxScore += q.marks;
+    if (selectedByQuestion.get(q.id) === q.correctOptionIndex) {
+      score += q.marks;
+    }
+  }
+  return { score, maxScore, responseCount: responses.length };
+}
+
+/**
+ * Submits attempts whose deadline passed while still open, using only the answers the server
+ * already holds. Without this, a candidate who ran out of time would never be marked.
+ * Safe to call repeatedly and concurrently: the conditional update lets exactly one caller win.
+ */
+export async function finalizeExpiredAttempts(scope: { candidateId?: string; examinationId?: string } = {}) {
+  const overdue = await prisma.attempt.findMany({
+    where: { ...scope, status: AttemptStatus.IN_PROGRESS, expiresAt: { lte: new Date() } },
+    select: { id: true, examinationId: true, candidateId: true, expiresAt: true }
+  });
+
+  for (const attempt of overdue) {
+    await prisma.$transaction(async (tx) => {
+      const { score, maxScore, responseCount } = await scoreAttemptInTx(tx, attempt);
+      const closed = await tx.attempt.updateMany({
+        where: { id: attempt.id, status: AttemptStatus.IN_PROGRESS },
+        data: { status: AttemptStatus.SUBMITTED, submittedAt: attempt.expiresAt, score, maxScore }
+      });
+      if (closed.count !== 1) return;
+
+      await appendAuditRecordInTx(tx, {
+        eventType: 'ATTEMPT_AUTO_SUBMITTED',
+        actorId: null,
+        relevantEntityIds: {
+          examinationId: attempt.examinationId,
+          attemptId: attempt.id,
+          candidateId: attempt.candidateId
+        },
+        eventData: { reason: 'DEADLINE_REACHED', deadline: attempt.expiresAt.toISOString(), responseCount }
+      });
+    });
+  }
 }
 
 export async function assertExamEditableBeforeStart(examId: string): Promise<void> {
@@ -151,6 +204,31 @@ export async function startCandidateAttempt(candidateId: string, examId: string)
   });
 }
 
+/**
+ * If a candidate requests a paper they may not see while sitting another exam, attach that
+ * server-observed request to the attempt in progress so the UNAUTHORIZED_RESOURCE_ACCESS rule
+ * can ask for a human review. The ProctorX interface never makes such a request by itself.
+ */
+async function noteUnauthorizedAccessOnActiveAttempt(candidateId: string, requestedExamId: string, reason: string) {
+  const active = await prisma.attempt.findFirst({
+    where: {
+      candidateId,
+      status: AttemptStatus.IN_PROGRESS,
+      expiresAt: { gt: new Date() },
+      examinationId: { not: requestedExamId }
+    }
+  });
+  if (!active) return;
+
+  await recordAndEvaluateIntegrityEvent({
+    attemptId: active.id,
+    candidateId,
+    examinationId: active.examinationId,
+    eventType: IntegrityEventType.UNAUTHORIZED_RESOURCE_ACCESS,
+    metadata: { source: 'server_observed', requestedExaminationId: requestedExamId, reason }
+  });
+}
+
 export async function getAuthorizedQuestionsForCandidate(candidateId: string, examId: string) {
   const assignment = await prisma.assignment.findUnique({
     where: {
@@ -173,6 +251,7 @@ export async function getAuthorizedQuestionsForCandidate(candidateId: string, ex
       relevantEntityIds: { examinationId: examId, candidateId },
       eventData: { reason: 'NOT_ASSIGNED_OR_UNPUBLISHED', serverTime: now.toISOString() }
     });
+    await noteUnauthorizedAccessOnActiveAttempt(candidateId, examId, 'NOT_ASSIGNED_OR_UNPUBLISHED');
     throw new AppError(403, 'EXAM_ACCESS_DENIED', 'Examination is not assigned or not available');
   }
 
@@ -186,6 +265,7 @@ export async function getAuthorizedQuestionsForCandidate(candidateId: string, ex
       relevantEntityIds: { examinationId: exam.id, candidateId },
       eventData: { reason: 'BEFORE_START_TIME', serverTime: now.toISOString() }
     });
+    await noteUnauthorizedAccessOnActiveAttempt(candidateId, examId, 'BEFORE_START_TIME');
     throw new AppError(403, 'EXAM_NOT_STARTED', 'Questions are not available before the authorized start time');
   }
 
@@ -354,23 +434,7 @@ export async function submitCandidateAttempt(attemptId: string, candidateId: str
       throw new AppError(403, 'EXAM_EXPIRED', 'Examination deadline has passed');
     }
 
-    const questions = await tx.question.findMany({
-      where: { examinationId: attempt.examinationId }
-    });
-    const responses = await tx.response.findMany({
-      where: { attemptId: attempt.id }
-    });
-
-    const responseByQuestion = new Map(responses.map((r) => [r.questionId, r.selectedOptionIndex]));
-    let score = 0;
-    let maxScore = 0;
-
-    for (const q of questions) {
-      maxScore += q.marks;
-      if (responseByQuestion.get(q.id) === q.correctOptionIndex) {
-        score += q.marks;
-      }
-    }
+    const { score, maxScore, responseCount } = await scoreAttemptInTx(tx, attempt);
 
     const updated = await tx.attempt.updateMany({
       where: {
@@ -410,7 +474,7 @@ export async function submitCandidateAttempt(attemptId: string, candidateId: str
       },
       eventData: {
         submittedAt: now.toISOString(),
-        responseCount: responses.length
+        responseCount
       }
     });
 

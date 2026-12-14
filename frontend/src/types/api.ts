@@ -223,6 +223,7 @@ export interface AdminAttemptDetail {
     title: string;
     startTime: string;
     durationMinutes: number;
+    _count: { questions: number };
   };
   candidate: {
     id: string;
@@ -347,6 +348,7 @@ export interface AuditRecordItem {
 export interface AuditVerifyResult {
   valid: boolean;
   checkedCount: number;
+  headHash?: string;
   brokenAtSequence?: number;
   brokenRecordId?: string;
   reason?: string;

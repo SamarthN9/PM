@@ -10,6 +10,7 @@ import { recordAuditEvent } from '../services/audit.service';
 import {
   computeExamEndTime,
   deriveCandidateExamStatus,
+  finalizeExpiredAttempts,
   getAuthorizedQuestionsForCandidate,
   getCandidateExamOrThrow,
   saveCandidateResponse,
@@ -46,6 +47,7 @@ candidateRouter.use(requireAuth, requireRole(Role.CANDIDATE));
 candidateRouter.get('/exams', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   const candidateId = req.user!.id;
+  await finalizeExpiredAttempts({ candidateId });
   const now = new Date();
 
   const assignments = await prisma.assignment.findMany({
@@ -123,6 +125,7 @@ candidateRouter.get('/exams/:examId', validateUuidParams('examId'), async (req, 
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   const candidateId = req.user!.id;
   const examId = getUuidParam(req, 'examId');
+  await finalizeExpiredAttempts({ candidateId });
   const now = new Date();
 
   const { exam, attempt } = await getCandidateExamOrThrow(candidateId, examId);
@@ -319,7 +322,8 @@ candidateRouter.post('/appeals', validateBody(createAppealSchema), async (req, r
       candidateId
     },
     eventData: {
-      status: appeal.status
+      status: appeal.status,
+      reason: appeal.reason
     }
   });
 

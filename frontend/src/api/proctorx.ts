@@ -23,6 +23,10 @@ import type {
   IntegrityEventType
 } from '../types/api';
 
+export const systemApi = {
+  health: () => apiRequest<{ serverTime: string }>('/health', { skipUnauthorizedCallback: true })
+};
+
 export const authApi = {
   login: (email: string, password: string) =>
     apiRequest<{ user: AuthUser }>('/auth/login', {

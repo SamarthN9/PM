@@ -1,171 +1,84 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiClientError } from '../api/client';
-import { AlertBanner } from '../components/AlertBanner';
+import { Field, Notice } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { errorText } from '../lib/hooks';
 
 export function LoginPage() {
   const { login, sessionNotice, clearSessionNotice } = useAuth();
   const navigate = useNavigate();
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  const emailId = useId();
-  const passwordId = useId();
-  const emailErrId = useId();
-  const passwordErrId = useId();
+  const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
+  const [busy, setBusy] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  const validateEmail = (value: string): string | null => {
-    const trimmed = value.trim();
-    if (!trimmed) return 'Email address is required.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return 'Enter a valid email address.';
-    return null;
-  };
-
-  const validatePassword = (value: string): string | null => {
-    if (!value) return 'Password is required.';
-    return null;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearSessionNotice();
-    setSubmitError(null);
+    const next = {
+      email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+        ? undefined
+        : 'Enter your email address, for example name@example.com.',
+      password: password ? undefined : 'Enter your password.'
+    };
+    setErrors(next);
+    if (next.email) return emailRef.current?.focus();
+    if (next.password) return passwordRef.current?.focus();
 
-    const eErr = validateEmail(email);
-    const pErr = validatePassword(password);
-    setEmailError(eErr);
-    setPasswordError(pErr);
-
-    if (eErr) {
-      emailRef.current?.focus();
-      return;
-    }
-    if (pErr) {
-      passwordRef.current?.focus();
-      return;
-    }
-
-    setSubmitting(true);
+    setBusy(true);
     try {
       const user = await login(email.trim(), password);
       navigate(user.role === 'ADMIN' ? '/admin' : '/candidate', { replace: true });
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setSubmitError(err.message);
-      } else {
-        setSubmitError('Unable to sign in right now. Please try again.');
-      }
+      setErrors({ form: errorText(err, 'We could not sign you in. Please try again.') });
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="auth-shell">
-      <div className="card auth-card-boxed">
-        <div className="auth-card-banner">
-          <span className="spatial-eyebrow">Authorized Access</span>
-          <h1>ProctorX Sign In</h1>
-          <p className="auth-banner-sub">Candidate and administrator portal.</p>
-        </div>
+    <div className="page page-narrow">
+      <h1>Sign in</h1>
+      <p className="intro">Use the email and password your exam organiser gave you.</p>
 
-        <div className="auth-card-body">
+      {sessionNotice && <Notice tone="warning">{sessionNotice}</Notice>}
+      {errors.form && <Notice tone="error">{errors.form}</Notice>}
 
-        {sessionNotice && (
-          <AlertBanner variant="warning" role="alert">
-            {sessionNotice}
-          </AlertBanner>
-        )}
-
-        {submitError && (
-          <AlertBanner variant="error" role="alert">
-            {submitError}
-          </AlertBanner>
-        )}
-
-        <form className="form-stack" onSubmit={handleSubmit} noValidate>
-          <div className="field">
-            <label htmlFor={emailId}>Email</label>
-            <input
-              ref={emailRef}
-              id={emailId}
-              name="email"
-              type="email"
-              autoComplete="username"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              value={email}
-              aria-invalid={emailError ? 'true' : undefined}
-              aria-describedby={emailError ? emailErrId : undefined}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (emailError) setEmailError(null);
-              }}
-              onBlur={() => {
-                if (email) setEmailError(validateEmail(email));
-              }}
-            />
-            {emailError && (
-              <span id={emailErrId} className="field-error">
-                {emailError}
-              </span>
-            )}
-          </div>
-
-          <div className="field">
-            <label htmlFor={passwordId}>Password</label>
-            <div className="password-row">
-              <input
-                ref={passwordRef}
-                id={passwordId}
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                required
-                value={password}
-                aria-invalid={passwordError ? 'true' : undefined}
-                aria-describedby={passwordError ? passwordErrId : undefined}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (passwordError) setPasswordError(null);
-                }}
-                onBlur={() => {
-                  if (password) setPasswordError(validatePassword(password));
-                }}
-              />
-              <button
-                type="button"
-                className="btn btn-secondary"
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((prev) => !prev)}
-              >
-                {showPassword ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            {passwordError && (
-              <span id={passwordErrId} className="field-error">
-                {passwordError}
-              </span>
-            )}
-          </div>
-
-          <button type="submit" className="btn" disabled={submitting}>
-            {submitting ? 'Signing in...' : 'Sign in'}
-          </button>
-        </form>
-        </div>
-      </div>
+      <form className="stack" onSubmit={submit} noValidate>
+        <Field label="Email" error={errors.email}>
+          <input
+            ref={emailRef}
+            type="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+        <Field label="Password" error={errors.password}>
+          <input
+            ref={passwordRef}
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Field>
+        <label className="check">
+          <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
+          <span>Show what I am typing</span>
+        </label>
+        <button type="submit" className="btn btn-large" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+      <p className="hint after-form">Forgotten your password? Contact your exam organiser.</p>
     </div>
   );
 }

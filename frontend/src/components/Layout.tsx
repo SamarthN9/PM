@@ -1,14 +1,51 @@
-import React from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { ShieldCheckIcon } from './Icons';
+
+const NAV = {
+  CANDIDATE: [
+    ['/candidate', 'My exams'],
+    ['/candidate/appeals', 'Reviews and appeals']
+  ],
+  ADMIN: [
+    ['/admin', 'Overview'],
+    ['/admin/exams', 'Exams'],
+    ['/admin/candidates', 'Candidates'],
+    ['/admin/reviews', 'Reviews'],
+    ['/admin/audit', 'Audit trail']
+  ]
+} as const;
+
+/** One filled answer bubble between two empty ones, as on a printed answer sheet. */
+function Mark() {
+  return (
+    <svg width="46" height="16" viewBox="0 0 46 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="23" cy="8" r="7.5" fill="currentColor" />
+      <circle cx="38" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  const firstRender = useRef(true);
 
-  const handleLogout = async () => {
-    await logout();
+  // A new page starts at the top, and screen readers are told about it.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    document.documentElement.scrollTop = 0;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  const signOut = async () => {
+    await logout().catch(() => undefined);
     navigate('/login');
   };
 
@@ -17,83 +54,38 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <header className="app-header">
-        <div className="app-header-inner">
-          <Link
-            to={user ? (user.role === 'ADMIN' ? '/admin' : '/candidate') : '/'}
-            className="brand"
-          >
-            <span className="brand-badge">
-              <ShieldCheckIcon size={17} />
-            </span>
-            <span>ProctorX</span>
-            {user && <span className="role-pill">{user.role}</span>}
+      <header className="site-head">
+        <div className="site-head-inner">
+          <Link to="/" className="wordmark">
+            <Mark />
+            ProctorX
           </Link>
-
-          {user && (
-            <nav aria-label="Primary">
-              <ul className="nav-list">
-                {user.role === 'CANDIDATE' ? (
-                  <>
-                    <li>
-                      <NavLink
-                        to="/candidate"
-                        end
-                        className="nav-link"
-                        aria-current={undefined}
-                      >
-                        My Examinations
-                      </NavLink>
-                    </li>
-                    <li>
-                      <NavLink to="/candidate/appeals" className="nav-link">
-                        Integrity Flags &amp; Appeals
-                      </NavLink>
-                    </li>
-                  </>
-                ) : (
-                  <>
-                    <li>
-                      <NavLink to="/admin" end className="nav-link">
-                        Dashboard &amp; Users
-                      </NavLink>
-                    </li>
-                    <li>
-                      <NavLink to="/admin/exams" className="nav-link">
-                        Examinations
-                      </NavLink>
-                    </li>
-                    <li>
-                      <NavLink to="/admin/reviews" className="nav-link">
-                        Integrity &amp; Appeals
-                      </NavLink>
-                    </li>
-                  </>
-                )}
-              </ul>
-            </nav>
-          )}
-
           {user ? (
-            <div className="header-user">
-              <span className="user-meta">{user.name}</span>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
-                Sign out
-              </button>
-            </div>
+            <>
+              <nav aria-label="Main" className="site-nav">
+                {NAV[user.role].map(([to, label]) => (
+                  <NavLink key={to} to={to} end={to === '/admin' || to === '/candidate'}>
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
+              <div className="site-user">
+                <span>{user.name}</span>
+                <button type="button" className="btn btn-quiet btn-small" onClick={() => void signOut()}>
+                  Sign out
+                </button>
+              </div>
+            </>
           ) : (
-            <div className="header-user">
-              <NavLink to="/" end className="nav-link" aria-current={undefined}>
-                Overview
-              </NavLink>
-              <Link to="/login" className="btn btn-cta-yellow btn-sm">
+            pathname !== '/login' && (
+              <Link to="/login" className="btn btn-small">
                 Sign in
               </Link>
-            </div>
+            )
           )}
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className="main-container">
+      <main id="main-content" tabIndex={-1} ref={mainRef}>
         {children}
       </main>
     </>

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,15 +49,23 @@ describe('Candidate Dashboard, JIT Exam Delivery, Saving, Submission & Appeals',
 
     renderCandidateAt('/candidate');
 
-    expect(await screen.findByRole('heading', { name: 'No assigned examinations' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'You have no exams yet' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
 
-    // Network error on refresh
-    fetchMock.mockRejectedValueOnce(new TypeError('Offline'));
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    // A network failure is shown, with a way to try again
+    cleanup();
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/auth/me')) {
+        return jsonResponse({
+          user: { id: 'c1', email: 'c1@proctorx.local', name: 'Cand One', role: 'CANDIDATE' }
+        });
+      }
+      throw new TypeError('Offline');
+    });
+    renderCandidateAt('/candidate');
     expect(await screen.findByRole('alert')).toHaveTextContent(/Unable to reach the ProctorX server/i);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('does NOT fetch or expose questions before start time (UPCOMING) or when EXPIRED', async () => {
@@ -105,7 +113,7 @@ describe('Candidate Dashboard, JIT Exam Delivery, Saving, Submission & Appeals',
     vi.stubGlobal('fetch', fetchMock);
 
     renderCandidateAt('/candidate/exams/exam-upcoming');
-    expect(await screen.findByRole('heading', { name: 'Examination Not Yet Started' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Starts in 15 minutes/ })).toBeInTheDocument();
     expect(screen.getByText('Wait until scheduled start.')).toBeInTheDocument();
 
     // Assert /questions was NEVER requested
@@ -115,7 +123,7 @@ describe('Candidate Dashboard, JIT Exam Delivery, Saving, Submission & Appeals',
 
     // Expired exam state
     renderCandidateAt('/candidate/exams/exam-expired');
-    expect(await screen.findByRole('heading', { name: 'Examination Window Closed' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'This exam is closed' })).toBeInTheDocument();
     const allUrls = fetchMock.mock.calls.map((c) => String(c[0]));
     expect(allUrls.some((u) => u.includes('/questions'))).toBe(false);
   });
@@ -222,26 +230,27 @@ describe('Candidate Dashboard, JIT Exam Delivery, Saving, Submission & Appeals',
     const user = userEvent.setup();
     renderCandidateAt('/candidate/exams/exam-1');
 
-    expect(await screen.findByRole('heading', { name: 'Ready to Start' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Start Examination' }));
+    expect(await screen.findByRole('heading', { name: 'You can start now' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start exam' }));
 
     // Questions delivered after server start authorization
     expect(await screen.findByText('Which protocol secures HTTP?')).toBeInTheDocument();
     expect(screen.getByText('55:00')).toBeInTheDocument();
 
     // First save fails -> must show error, not falsely report saved, and offer Retry
-    await user.click(screen.getByLabelText('TLS'));
-    expect(await screen.findByText('Temporary database error')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Retry Save' }));
-    expect(await screen.findByText(/Saved at/i)).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/TLS/));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Temporary database error.*not saved yet/);
+    expect(screen.queryByText(/Answer saved at/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save again' }));
+    expect(await screen.findByText(/Answer saved at/)).toBeInTheDocument();
 
     // Open native dialog and confirm submission
-    await user.click(screen.getByRole('button', { name: 'Submit Examination' }));
-    expect(await screen.findByText('Submit Examination?')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Confirm Submit' }));
+    await user.click(screen.getByRole('button', { name: 'Finish exam' }));
+    expect(await screen.findByText('Hand in your exam?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes, hand it in' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Examination Submitted' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Your exam is handed in' })).toBeInTheDocument();
     });
 
     // Candidate view must never show scores or answer keys
@@ -299,13 +308,13 @@ describe('Candidate Dashboard, JIT Exam Delivery, Saving, Submission & Appeals',
     const user = userEvent.setup();
     renderCandidateAt('/candidate/appeals');
 
-    expect(await screen.findByText(/does not automatically disqualify you/i)).toBeInTheDocument();
-    const reasonInput = await screen.findByLabelText(/Submit an appeal explaining the circumstances/i);
+    expect(await screen.findByText(/does not mean you did anything wrong/i)).toBeInTheDocument();
+    const reasonInput = await screen.findByLabelText('Tell us what happened');
     await user.type(reasonInput, 'OS update alert stole window focus.');
-    await user.click(screen.getByRole('button', { name: 'Submit Appeal' }));
+    await user.click(screen.getByRole('button', { name: 'Send my appeal' }));
 
     expect(
-      await screen.findByText('Your appeal has been submitted for administrator review.')
+      await screen.findByText('You sent an appeal')
     ).toBeInTheDocument();
   });
 });

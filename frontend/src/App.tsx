@@ -1,53 +1,49 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { Loading, PageHead } from './components/ui';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
-import { AdminAttemptDetailPage } from './pages/admin/AdminAttemptDetailPage';
-import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import { AdminExamDetailPage } from './pages/admin/AdminExamDetailPage';
+import { AdminAttemptPage } from './pages/admin/AdminAttemptPage';
+import { AdminAuditPage } from './pages/admin/AdminAuditPage';
+import { AdminCandidatesPage } from './pages/admin/AdminCandidatesPage';
+import { AdminExamPage } from './pages/admin/AdminExamPage';
 import { AdminExamsPage } from './pages/admin/AdminExamsPage';
+import { AdminNewExamPage } from './pages/admin/AdminNewExamPage';
+import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
+import { AdminReviewPage } from './pages/admin/AdminReviewPage';
 import { AdminReviewsPage } from './pages/admin/AdminReviewsPage';
 import { CandidateAppealsPage } from './pages/candidate/CandidateAppealsPage';
-import { CandidateDashboardPage } from './pages/candidate/CandidateDashboardPage';
 import { CandidateExamPage } from './pages/candidate/CandidateExamPage';
+import { CandidateHomePage } from './pages/candidate/CandidateHomePage';
 import type { Role } from './types/api';
 
-function HomeRoute() {
+// Kept out of the main bundle: candidates sitting an exam never download the 3D code.
+const LandingPage = lazy(() => import('./landing/LandingPage').then((m) => ({ default: m.LandingPage })));
+
+const homeFor = (role: Role) => (role === 'ADMIN' ? '/admin' : '/candidate');
+
+function Home() {
   const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="card" role="status">
-        Checking session...
-      </div>
-    );
-  }
-  if (!user) return <LandingPage />;
-  return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/candidate'} replace />;
+  if (loading) return <Loading>Checking if you are signed in…</Loading>;
+  if (user) return <Navigate to={homeFor(user.role)} replace />;
+  return (
+    <Suspense fallback={<Loading>Opening ProctorX…</Loading>}>
+      <LandingPage />
+    </Suspense>
+  );
 }
 
 function RequireRole({ role, children }: { role: Role; children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="card" role="status">
-        Verifying session...
-      </div>
-    );
-  }
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+  if (loading) return <Loading>Checking if you are signed in…</Loading>;
+  if (!user) return <Navigate to="/login" replace />;
   if (user.role !== role) {
     return (
-      <div className="card" role="alert">
-        <h1>Permission Denied</h1>
-        <p>
-          Your account role ({user.role}) does not have permission to access this section.
-        </p>
-        <Link to={user.role === 'ADMIN' ? '/admin' : '/candidate'} className="btn btn-secondary">
-          Return to Authorized Dashboard
+      <div className="page" role="alert">
+        <PageHead title="This page is not for your account" />
+        <Link to={homeFor(user.role)} className="btn">
+          Go to my home page
         </Link>
       </div>
     );
@@ -55,93 +51,48 @@ function RequireRole({ role, children }: { role: Role; children: React.ReactNode
   return <>{children}</>;
 }
 
+function NotFound() {
+  return (
+    <div className="page">
+      <PageHead title="We could not find that page" intro="The address may be mistyped or out of date." />
+      <Link to="/" className="btn">
+        Go to the home page
+      </Link>
+    </div>
+  );
+}
+
+const CANDIDATE_ROUTES: Array<[string, React.ReactElement]> = [
+  ['/candidate', <CandidateHomePage />],
+  ['/candidate/exams/:examId', <CandidateExamPage />],
+  ['/candidate/appeals', <CandidateAppealsPage />]
+];
+
+const ADMIN_ROUTES: Array<[string, React.ReactElement]> = [
+  ['/admin', <AdminOverviewPage />],
+  ['/admin/exams', <AdminExamsPage />],
+  ['/admin/exams/new', <AdminNewExamPage />],
+  ['/admin/exams/:examId', <AdminExamPage />],
+  ['/admin/attempts/:attemptId', <AdminAttemptPage />],
+  ['/admin/candidates', <AdminCandidatesPage />],
+  ['/admin/reviews', <AdminReviewsPage />],
+  ['/admin/reviews/:flagId', <AdminReviewPage />],
+  ['/admin/audit', <AdminAuditPage />]
+];
+
 export function AppRoutes() {
   const { user } = useAuth();
-
   return (
     <Routes>
-      <Route
-        path="/login"
-        element={
-          user ? (
-            <Navigate to={user.role === 'ADMIN' ? '/admin' : '/candidate'} replace />
-          ) : (
-            <LoginPage />
-          )
-        }
-      />
-      <Route path="/" element={<HomeRoute />} />
-      <Route path="/overview" element={<LandingPage />} />
-
-      {/* Candidate routes */}
-      <Route
-        path="/candidate"
-        element={
-          <RequireRole role="CANDIDATE">
-            <CandidateDashboardPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/candidate/exams/:examId"
-        element={
-          <RequireRole role="CANDIDATE">
-            <CandidateExamPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/candidate/appeals"
-        element={
-          <RequireRole role="CANDIDATE">
-            <CandidateAppealsPage />
-          </RequireRole>
-        }
-      />
-
-      {/* Administrator routes */}
-      <Route
-        path="/admin"
-        element={
-          <RequireRole role="ADMIN">
-            <AdminDashboardPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/admin/exams"
-        element={
-          <RequireRole role="ADMIN">
-            <AdminExamsPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/admin/exams/:examId"
-        element={
-          <RequireRole role="ADMIN">
-            <AdminExamDetailPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/admin/attempts/:attemptId"
-        element={
-          <RequireRole role="ADMIN">
-            <AdminAttemptDetailPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/admin/reviews"
-        element={
-          <RequireRole role="ADMIN">
-            <AdminReviewsPage />
-          </RequireRole>
-        }
-      />
-
-      <Route path="*" element={<HomeRoute />} />
+      <Route path="/" element={<Home />} />
+      <Route path="/login" element={user ? <Navigate to={homeFor(user.role)} replace /> : <LoginPage />} />
+      {CANDIDATE_ROUTES.map(([path, page]) => (
+        <Route key={path} path={path} element={<RequireRole role="CANDIDATE">{page}</RequireRole>} />
+      ))}
+      {ADMIN_ROUTES.map(([path, page]) => (
+        <Route key={path} path={path} element={<RequireRole role="ADMIN">{page}</RequireRole>} />
+      ))}
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

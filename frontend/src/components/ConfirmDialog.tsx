@@ -1,23 +1,23 @@
-import { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 
 export function ConfirmDialog({
   open,
   title,
-  message,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel,
   busy = false,
   onConfirm,
-  onCancel
+  onCancel,
+  children
 }: {
   open: boolean;
   title: string;
-  message: string;
   confirmLabel: string;
-  cancelLabel?: string;
+  cancelLabel: string;
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  children: React.ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -25,48 +25,34 @@ export function ConfirmDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-
-    if (open) {
-      if (!dialog.open) {
-        if (typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        } else {
-          dialog.setAttribute('open', '');
-        }
-      }
-    } else if (dialog.open) {
-      if (typeof dialog.close === 'function') {
-        dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
+    if (open && !dialog.open) {
+      // jsdom has no showModal; the attribute keeps the dialog testable there.
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    } else if (!open && dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
     }
   }, [open]);
 
   return (
     <dialog
       ref={dialogRef}
-      className="confirm-dialog"
+      className="dialog"
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onCancel();
       }}
     >
-      <h1 id={titleId}>{title}</h1>
-      <p>{message}</p>
-      <div className="btn-row">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          autoFocus
-          disabled={busy}
-          onClick={onCancel}
-        >
-          {cancelLabel}
-        </button>
+      <h2 id={titleId}>{title}</h2>
+      {children}
+      <div className="row">
         <button type="button" className="btn" disabled={busy} onClick={onConfirm}>
-          {busy ? 'Submitting...' : confirmLabel}
+          {busy ? 'Please wait…' : confirmLabel}
+        </button>
+        <button type="button" className="btn btn-quiet" autoFocus disabled={busy} onClick={onCancel}>
+          {cancelLabel}
         </button>
       </div>
     </dialog>
