@@ -3,6 +3,12 @@ import { Link } from 'react-router-dom';
 import { ApiClientError } from '../../api/client';
 import { adminApi } from '../../api/proctorx';
 import { AlertBanner } from '../../components/AlertBanner';
+import {
+  AlertFlagIcon,
+  AuditChainIcon,
+  ExamDocIcon,
+  ShieldCheckIcon
+} from '../../components/Icons';
 import type {
   AdminDashboardMetrics,
   AdminUserItem,
@@ -101,17 +107,20 @@ export function AdminDashboardPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header card-3d hero-panel">
         <div>
+          <span className="spatial-eyebrow">
+            <ShieldCheckIcon size={15} /> Integrity Operations Center
+          </span>
           <h1>Administration Dashboard</h1>
           <p className="subtitle">Live examination, integrity, appeal, and audit metrics.</p>
         </div>
         <div className="btn-row">
           <Link to="/admin/exams" className="btn">
-            Manage Examinations
+            <ExamDocIcon size={16} /> Manage Examinations
           </Link>
           <Link to="/admin/reviews" className="btn btn-secondary">
-            Review Flags &amp; Appeals
+            <AlertFlagIcon size={16} /> Review Flags &amp; Appeals
           </Link>
         </div>
       </div>
@@ -129,27 +138,27 @@ export function AdminDashboardPage() {
       ) : (
         metrics && (
           <div className="grid-metrics">
-            <div className="metric-card">
+            <div className="metric-card metric-card-3d">
               <p className="metric-label">Total Examinations</p>
               <p className="metric-value">{metrics.totalExaminations}</p>
             </div>
-            <div className="metric-card">
+            <div className="metric-card metric-card-3d">
               <p className="metric-label">Total Attempts</p>
               <p className="metric-value">{metrics.totalAttempts}</p>
             </div>
-            <div className="metric-card">
+            <div className="metric-card metric-card-3d metric-card-warn">
               <p className="metric-label">Integrity Flags</p>
               <p className="metric-value">{metrics.totalIntegrityFlags}</p>
             </div>
-            <div className="metric-card">
+            <div className="metric-card metric-card-3d metric-card-ok">
               <p className="metric-label">Flags: No Violation</p>
               <p className="metric-value">{metrics.noViolationFlagsCount}</p>
             </div>
-            <div className="metric-card">
+            <div className="metric-card metric-card-3d">
               <p className="metric-label">Total Appeals</p>
               <p className="metric-value">{metrics.totalAppeals}</p>
             </div>
-            <div className="metric-card">
+            <div className="metric-card metric-card-3d metric-card-ok">
               <p className="metric-label">Resolved Appeals</p>
               <p className="metric-value">{metrics.resolvedAppealsCount}</p>
             </div>
@@ -216,8 +225,10 @@ export function AdminDashboardPage() {
           </form>
         </section>
 
-        <section className="card">
-          <h2 id="audit-verify-heading">Tamper-Evident Audit Chain</h2>
+        <section className="card card-3d">
+          <h2 id="audit-verify-heading">
+            <AuditChainIcon size={18} className="inline-icon" /> Tamper-Evident Audit Chain
+          </h2>
           <p className="field-hint">
             Verify cryptographic hash links across all stored audit records.
           </p>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiClientError } from '../../api/client';
 import { candidateApi } from '../../api/proctorx';
 import { AlertBanner } from '../../components/AlertBanner';
+import { ClockIcon, ExamDocIcon, ShieldCheckIcon } from '../../components/Icons';
 import { StatusBadge } from '../../components/StatusBadge';
 import type { CandidateExamSummary } from '../../types/api';
 
@@ -51,10 +52,14 @@ export function CandidateDashboardPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header card-3d hero-panel">
         <div>
+          <span className="spatial-eyebrow">
+            <ShieldCheckIcon size={15} /> Just-in-Time Exam Workspace
+          </span>
           <h1>My Assigned Examinations</h1>
           <p className="subtitle">
+            <ClockIcon size={15} className="inline-icon" />{' '}
             Exam availability and deadlines are enforced strictly by server time.
             {serverTime ? ` Last server sync: ${formatDateTime(serverTime)}.` : ''}
           </p>
@@ -71,12 +76,14 @@ export function CandidateDashboardPage() {
       )}
 
       {loading && exams.length === 0 ? (
-        <div className="card" role="status">
+        <div className="card card-3d" role="status">
           Loading assigned examinations...
         </div>
       ) : exams.length === 0 ? (
-        <div className="card">
-          <h2>No assigned examinations</h2>
+        <div className="card card-3d">
+          <h2>
+            <ExamDocIcon size={18} className="inline-icon" /> No assigned examinations
+          </h2>
           <p className="subtitle">
             You do not have any published examinations assigned right now.
           </p>

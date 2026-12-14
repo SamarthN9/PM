@@ -4,6 +4,7 @@ import { ApiClientError } from '../../api/client';
 import { candidateApi } from '../../api/proctorx';
 import { AlertBanner } from '../../components/AlertBanner';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ClockIcon, LockIcon } from '../../components/Icons';
 import { StatusBadge } from '../../components/StatusBadge';
 import type { CandidateExamSummary, CandidateQuestion } from '../../types/api';
 
@@ -261,8 +262,10 @@ export function CandidateExamPage() {
 
       {/* Pre-start / Upcoming state — NEVER fetches or shows questions */}
       {exam.status === 'UPCOMING' && (
-        <div className="card">
-          <h2>Examination Not Yet Started</h2>
+        <div className="card card-3d">
+          <h2>
+            <LockIcon size={18} className="inline-icon" /> Examination Not Yet Started
+          </h2>
           <p>
             Questions are withheld by the server until the authorized start time:{' '}
             <strong>{new Date(exam.startTime).toLocaleString()}</strong>.
@@ -341,9 +344,9 @@ export function CandidateExamPage() {
       {/* Active IN_PROGRESS exam interface */}
       {exam.status === 'IN_PROGRESS' && (
         <>
-          <div className="exam-toolbar">
+          <div className="exam-toolbar card-3d">
             <div className="timer-box" aria-live="off">
-              Remaining time:{' '}
+              <ClockIcon size={16} className="inline-icon" /> Remaining time:{' '}
               <span>{remainingSeconds !== null ? formatCountdown(remainingSeconds) : '--:--'}</span>
             </div>
             <div>
