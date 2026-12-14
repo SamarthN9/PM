@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { adminApi } from '../../api/proctorx';
+import { WatchGuide } from '../../components/Guides';
 import { Loading, Notice, PageHead, StatusTag } from '../../components/ui';
 import { flagTitle, formatDateTime } from '../../lib/format';
 import { useLiveData } from '../../lib/hooks';
@@ -35,7 +36,9 @@ export function AdminReviewsPage() {
       <PageHead
         title="Reviews"
         intro="You decide. The system never decides that someone cheated."
-      />
+      >
+        <WatchGuide id={show === 'appeals' ? 'answer-appeal' : 'review'} />
+      </PageHead>
       {error && <Notice tone="error">{error}</Notice>}
       <nav className="filters" aria-label="Show">
         {Object.entries(VIEWS).map(([key, view]) => (

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { adminApi } from '../../api/proctorx';
+import { WatchGuide } from '../../components/Guides';
 import { Loading, Notice, PageHead } from '../../components/ui';
 import { auditLabel, formatDateTime } from '../../lib/format';
 import { errorText, useLiveData } from '../../lib/hooks';
@@ -43,6 +44,7 @@ export function AdminAuditPage() {
         title="Audit trail"
         intro="Each record carries the fingerprint of the one before it, so any change breaks the chain."
       >
+        <WatchGuide id="audit" />
         <button type="button" className="btn" onClick={() => void check()} disabled={checking}>
           {checking ? 'Checking…' : 'Check the whole trail'}
         </button>

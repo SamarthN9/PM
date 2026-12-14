@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Loading, PageHead } from './components/ui';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { HelpPage } from './pages/HelpPage';
 import { LoginPage } from './pages/LoginPage';
 import { AdminAttemptPage } from './pages/admin/AdminAttemptPage';
 import { AdminAuditPage } from './pages/admin/AdminAuditPage';
@@ -86,6 +87,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={user ? <Navigate to={homeFor(user.role)} replace /> : <LoginPage />} />
+      <Route path="/help" element={<HelpPage />} />
       {CANDIDATE_ROUTES.map(([path, page]) => (
         <Route key={path} path={path} element={<RequireRole role="CANDIDATE">{page}</RequireRole>} />
       ))}

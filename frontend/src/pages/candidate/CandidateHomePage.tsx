@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { candidateApi } from '../../api/proctorx';
+import { WatchGuide } from '../../components/Guides';
 import { SampleExam } from '../../components/SampleExam';
 import { Loading, Notice, PageHead, StatusTag } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
@@ -62,7 +63,9 @@ export function CandidateHomePage() {
 
   return (
     <div className="page">
-      <PageHead title={`Hello, ${user?.name ?? ''}`} />
+      <PageHead title={`Hello, ${user?.name ?? ''}`}>
+        <WatchGuide id="take-exam" />
+      </PageHead>
       {error && (
         <Notice
           tone="error"

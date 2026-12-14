@@ -5,14 +5,16 @@ import { useAuth } from '../context/AuthContext';
 const NAV = {
   CANDIDATE: [
     ['/candidate', 'My exams'],
-    ['/candidate/appeals', 'Reviews and appeals']
+    ['/candidate/appeals', 'Reviews and appeals'],
+    ['/help', 'Help']
   ],
   ADMIN: [
     ['/admin', 'Overview'],
     ['/admin/exams', 'Exams'],
     ['/admin/candidates', 'Candidates'],
     ['/admin/reviews', 'Reviews'],
-    ['/admin/audit', 'Audit trail']
+    ['/admin/audit', 'Audit trail'],
+    ['/help', 'Help']
   ]
 } as const;
 
@@ -77,11 +79,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </>
           ) : (
-            pathname !== '/login' && (
-              <Link to="/login" className="btn btn-small">
-                Sign in
-              </Link>
-            )
+            <nav aria-label="Main" className="site-nav">
+              <NavLink to="/help">Help</NavLink>
+              {pathname !== '/login' && (
+                <Link to="/login" className="btn btn-small">
+                  Sign in
+                </Link>
+              )}
+            </nav>
           )}
         </div>
       </header>

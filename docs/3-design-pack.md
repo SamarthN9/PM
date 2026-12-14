@@ -78,6 +78,7 @@ flowchart LR
 | `src/services/audit.service.ts` | Hash-linked audit records and verification |
 | `prisma` | Data model, migrations, development seed, first-admin setup |
 | `frontend/src/pages` | Candidate and administrator pages |
+| `frontend/src/guides` | Guide videos and their steps, filmed from the real app by `guides/record.ts` |
 | `frontend/src/landing` | Public page and its 3D exam packet, loaded separately from the exam pages |
 
 Stack: TypeScript, Express, PostgreSQL 17 with Prisma, React with Vite, Three.js and Lenis (public page only), Zod, Vitest, Playwright.

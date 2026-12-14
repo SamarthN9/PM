@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { candidateApi } from '../../api/proctorx';
+import { WatchGuide } from '../../components/Guides';
 import { Field, Loading, Notice, PageHead, StatusTag } from '../../components/ui';
 import { flagTitle, formatDateTime } from '../../lib/format';
 import { errorText, useLiveData } from '../../lib/hooks';
@@ -98,7 +99,9 @@ export function CandidateAppealsPage() {
       <PageHead
         title="Reviews and appeals"
         intro="A review does not mean you did anything wrong. It never changes your result by itself."
-      />
+      >
+        <WatchGuide id="appeal" />
+      </PageHead>
       {error && <Notice tone="error">{error}</Notice>}
       {data?.flags.length === 0 && (
         <section className="empty">

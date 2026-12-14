@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../src/App';
 import { AuthProvider } from '../src/context/AuthContext';
 import { flapAngle, sample, settle, sheetTrack, SHEETS } from '../src/landing/poses';
+import { guidesFor } from '../src/components/Guides';
 import { useLeaveNotice } from '../src/lib/hooks';
 
 const json = (body: unknown, status = 200) =>
@@ -46,6 +47,30 @@ describe('Landing page', () => {
       }
       expect(sample(sheetTrack(i), 4)[4]).toBeCloseTo(Math.PI); // turned over to its record side
     }
+  });
+});
+
+describe('Guide videos', () => {
+  it('shows every video with its written steps, and downloads nothing until one is played', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({}, 401)));
+    const { container } = render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/help']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    expect(await screen.findByRole('heading', { name: 'For students' })).toBeInTheDocument();
+    const all = [...guidesFor('CANDIDATE'), ...guidesFor('ADMIN')];
+    const videos = [...container.querySelectorAll('video')];
+    expect(videos).toHaveLength(all.length);
+    for (const video of videos) {
+      expect(video.getAttribute('src')).toMatch(/\.mp4/);
+      expect(video.getAttribute('poster')).toMatch(/\.jpg/);
+      expect(video).toHaveAttribute('preload', 'none');
+    }
+    expect(screen.getAllByRole('button', { name: /^Play: / })).toHaveLength(all.length);
+    for (const step of all.flatMap((g) => g.steps)) expect(screen.getAllByText(step).length).toBeGreaterThan(0);
   });
 });
 

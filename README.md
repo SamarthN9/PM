@@ -79,6 +79,14 @@ To show the automatic hand-in, load a sample exam that lasts 1 minute and wait.
 
 The demo accounts and the sample exam do not exist when `NODE_ENV=production`.
 
+## Guide videos
+
+Short videos of the real app are on the **Help** page, on the public page, and behind **Watch how** buttons. To film them again after changing the interface (needs `ffmpeg`):
+
+```bash
+npm run guides:record
+```
+
 ## Test it
 
 ```bash

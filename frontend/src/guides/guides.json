@@ -1,0 +1,75 @@
+[
+  {
+    "id": "take-exam",
+    "role": "CANDIDATE",
+    "title": "Take an exam",
+    "steps": [
+      "Open your exam",
+      "Wait for the Start button",
+      "Choose an answer. It saves by itself",
+      "Jump to any question here",
+      "Finish when you are ready"
+    ],
+    "seconds": 28
+  },
+  {
+    "id": "appeal",
+    "role": "CANDIDATE",
+    "title": "If you leave the page",
+    "steps": [
+      "Leaving the exam page is noted",
+      "Once or twice is ignored. Three times asks for a review",
+      "Open Reviews and appeals",
+      "Tell us what happened, then send",
+      "The answer will appear here"
+    ],
+    "seconds": 30
+  },
+  {
+    "id": "create-exam",
+    "role": "ADMIN",
+    "title": "Create an exam",
+    "steps": [
+      "Press Create an exam",
+      "Fill in the basics",
+      "Write a question and mark the right answer",
+      "Choose who takes it",
+      "Publish"
+    ],
+    "seconds": 29
+  },
+  {
+    "id": "review",
+    "role": "ADMIN",
+    "title": "Review what happened",
+    "steps": [
+      "Open the waiting review",
+      "Read what happened",
+      "Decide, and say why"
+    ],
+    "seconds": 16
+  },
+  {
+    "id": "answer-appeal",
+    "role": "ADMIN",
+    "title": "Answer an appeal",
+    "steps": [
+      "Open the appeal",
+      "Read both sides",
+      "Accept it or not, and say why. This is final"
+    ],
+    "seconds": 16
+  },
+  {
+    "id": "audit",
+    "role": "ADMIN",
+    "title": "Check the audit trail",
+    "steps": [
+      "Open Audit trail",
+      "Check the whole trail",
+      "Green means nothing was changed",
+      "Keep a copy of the fingerprint elsewhere"
+    ],
+    "seconds": 13
+  }
+]

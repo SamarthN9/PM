@@ -3,6 +3,7 @@ import 'lenis/dist/lenis.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { systemApi } from '../api/proctorx';
+import { GuideVideo, guidesFor } from '../components/Guides';
 import { useServerNow } from '../lib/hooks';
 import { PacketScene } from './PacketScene';
 
@@ -158,6 +159,18 @@ export function LandingPage() {
             <li>Fail or remove anyone automatically</li>
           </ul>
         </div>
+      </section>
+
+      <section className="wrap landing-guides">
+        <h2>See it in use</h2>
+        <div className="guides">
+          {guidesFor('CANDIDATE').map((guide) => (
+            <GuideVideo key={guide.id} guide={guide} />
+          ))}
+        </div>
+        <p>
+          <Link to="/help">All videos, with guides for examiners</Link>
+        </p>
       </section>
 
       <footer className="landing-foot">

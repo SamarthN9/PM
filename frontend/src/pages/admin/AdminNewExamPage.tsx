@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminApi } from '../../api/proctorx';
+import { WatchGuide } from '../../components/Guides';
 import { PageHead } from '../../components/ui';
 import { ExamDetailsForm } from './ExamDetailsForm';
 
@@ -13,11 +14,9 @@ export function AdminNewExamPage() {
   });
   return (
     <div className="page page-read">
-      <PageHead
-        title="Create an exam"
-       
-        back={{ to: '/admin/exams', label: 'Exams' }}
-      />
+      <PageHead title="Create an exam" back={{ to: '/admin/exams', label: 'Exams' }}>
+        <WatchGuide id="create-exam" />
+      </PageHead>
       <ExamDetailsForm
         initial={initial}
         submitLabel="Save and add questions"

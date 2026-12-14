@@ -764,6 +764,91 @@ input:checked + .bubble {
   border-top: 1px solid var(--line);
 }
 
+/* Guide videos ------------------------------------------------------------- */
+.guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 2rem;
+}
+.guide video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ink);
+}
+.guide-screen {
+  position: relative;
+}
+.guide-screen button {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: rgb(23 33 28 / 0.18);
+  color: #fff;
+  cursor: pointer;
+}
+.guide-screen button svg {
+  box-sizing: content-box;
+  padding: 1.1rem 1.1rem 1.1rem 1.35rem;
+  border-radius: 50%;
+  background: var(--green);
+}
+.guide-screen button:hover svg {
+  background: var(--green-dark);
+}
+.guide figcaption {
+  display: grid;
+  margin-top: 0.75rem;
+}
+.guide strong {
+  font-size: 1.1rem;
+}
+.guide span {
+  color: var(--ink-soft);
+}
+.guide summary {
+  width: fit-content;
+  padding: 0.35rem 0;
+  color: var(--green);
+  cursor: pointer;
+}
+.guide ol {
+  padding-left: 1.4em;
+}
+.btn svg {
+  margin-right: 0.55rem;
+}
+.dialog.dialog-video {
+  width: min(60rem, calc(100vw - 2rem), 115vh);
+  padding: 1.25rem;
+}
+.dialog-video .btn {
+  margin-top: 1rem;
+}
+.wrap.landing-guides {
+  padding-bottom: 5rem;
+}
+.landing-guides h2 {
+  font-size: 1.8rem;
+}
+.landing-guides > p {
+  margin: 1.5rem 0 0;
+}
+.site-nav .btn,
+.site-nav .btn:hover {
+  align-self: center;
+  padding: 0.3rem 0.9rem;
+  border: 2px solid var(--green);
+  color: #fff;
+}
+
 /* Candidate home ---------------------------------------------------------- */
 .next-exam {
   display: flex;
